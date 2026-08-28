@@ -74,14 +74,27 @@ static void utf8_to_utf16(const uint8_t *src, uint16_t *dst) {
 }
 
 int initImeDialog(const char *title, const char *initial_text, int max_text_length, int type, int option, int password) {
-  if (ime_dialog_running)
+  // sceImeDialogTerm is asynchronous inside ScePaf. Starting another IME
+  // while the previous common dialog is still shutting down can crash the
+  // SceCommonDialogPafMain thread (especially during repeated renames).
+  if (ime_dialog_running || sceImeDialogGetStatus() != SCE_COMMON_DIALOG_STATUS_NONE)
     return VITASHELL_ERROR_ALREADY_RUNNING;
+
+  if (!title || !initial_text)
+    return VITASHELL_ERROR_INVALID_ARGUMENT;
+
+  if (max_text_length < 1)
+    max_text_length = 1;
+  if (max_text_length > SCE_IME_DIALOG_MAX_TEXT_LENGTH)
+    max_text_length = SCE_IME_DIALOG_MAX_TEXT_LENGTH;
 
   ime_initial_text = initial_text;
 
   // Convert UTF8 to UTF16
   memset(ime_title_utf16, 0, sizeof(ime_title_utf16));
   memset(ime_initial_text_utf16, 0, sizeof(ime_initial_text_utf16));
+  memset(ime_input_text_utf16, 0, sizeof(ime_input_text_utf16));
+  memset(ime_input_text_utf8, 0, sizeof(ime_input_text_utf8));
   utf8_to_utf16((uint8_t *)title, ime_title_utf16);
   utf8_to_utf16((uint8_t *)initial_text, ime_initial_text_utf16);
 

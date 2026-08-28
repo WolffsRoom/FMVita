@@ -49,6 +49,8 @@
 #define GET_MAX_POSITION() ((vitashell_config.view_mode != 1) ? 11 : GRID_MAX_POS)
 #define GRID_START_X 14
 #define GRID_ICON_SIZE 72
+#define GRID_FONT_SIZE 1.0f
+#define GRID_NAME_MAX_WIDTH (GRID_CELL_W - 16.0f)
 #include "ime_dialog.h"
 #include "theme.h"
 #include "language.h"
@@ -68,6 +70,28 @@ void updateFolderTransition();
 static float transition_offset_x = 0.0f;
 static float transition_offset_y = 0.0f;
 static unsigned char transition_alpha = 255;
+
+static void truncateGridName(char *name, size_t capacity) {
+  const char *ellipsis = "...";
+  float ellipsis_width = vita2d_pgf_text_width(font, GRID_FONT_SIZE, ellipsis);
+
+  if (vita2d_pgf_text_width(font, GRID_FONT_SIZE, name) <= GRID_NAME_MAX_WIDTH)
+    return;
+
+  size_t len = strlen(name);
+  while (len > 0) {
+    // Remove one complete UTF-8 code point, never leave a partial sequence.
+    do {
+      len--;
+    } while (len > 0 && (((unsigned char)name[len] & 0xC0) == 0x80));
+    name[len] = '\0';
+
+    if (vita2d_pgf_text_width(font, GRID_FONT_SIZE, name) + ellipsis_width <= GRID_NAME_MAX_WIDTH)
+      break;
+  }
+
+  strncat(name, ellipsis, capacity - strlen(name) - 1);
+}
 
 #define MAX_TRANSITION_ENTRIES 60
 
@@ -282,7 +306,9 @@ int change_to_directory(char *lastdir) {
 
         lastdir[i] = ch2;
 
-        refreshFileList();
+        int refresh_res = refreshFileList();
+        if (refresh_res == VITASHELL_ERROR_DIRECTORY_TIMEOUT)
+          return refresh_res;
         setFocusOnFilename(p + 1);
 
         strcpy(file_list.path, lastdir);
@@ -293,8 +319,7 @@ int change_to_directory(char *lastdir) {
       }
     }
   }
-  refreshFileList();
-  return 0;
+  return refreshFileList();
 }
 
 static void dirUp() {
@@ -491,7 +516,17 @@ int refreshFileList() {
 
     res = fileListGetEntries(&file_list, file_list.path, sort_mode);
 
-    if (res < 0) {
+    if (res == VITASHELL_ERROR_DIRECTORY_TIMEOUT) {
+      fileListEmpty(&file_list);
+      strcpy(file_list.path, HOME_PATH);
+      WriteFile(VITASHELL_LASTDIR, HOME_PATH, strlen(HOME_PATH) + 1);
+      base_pos = 0;
+      rel_pos = 0;
+      dir_level = 0;
+      res = fileListGetEntries(&file_list, HOME_PATH, sort_mode);
+      ret = VITASHELL_ERROR_DIRECTORY_TIMEOUT;
+      break;
+    } else if (res < 0) {
       ret = res;
       dirUp();
     }
@@ -1136,7 +1171,8 @@ static void create_recent_symlink(FileListEntry *file_entry) {
   snprintf(cur_file, MAX_PATH_LENGTH, "%s%s", file_list.path, file_entry->name);
 
   // create file recent symlink
-  createSymLink(target, cur_file);
+  if (createSymLink(target, cur_file) >= 0)
+    cleanupRecentFiles();
 }
 
 static void fileBrowserHandleFile(FileListEntry *file_entry) {
@@ -1521,7 +1557,9 @@ int browserMain() {
         last_ctx_menu_mode = getContextMenuMode();
     }
 
-    if (getDialogStep() == DIALOG_STEP_NONE && getSettingsMenuStatus() == SETTINGS_MENU_CLOSED) {
+    if (getDialogStep() == DIALOG_STEP_NONE &&
+        getSettingsMenuStatus() == SETTINGS_MENU_CLOSED &&
+        getPropertyDialogStatus() == PROPERTY_DIALOG_CLOSED) {
       if (getContextMenuMode() != CONTEXT_MENU_CLOSED) {
         // Context menu aberto: captura toque para selecionar itens
         if (touch.reportNum > 0) {
@@ -2670,16 +2708,22 @@ COLOR_ALPHA(themeListBg(vitashell_config.theme_preset), 100) : themeListBg(vitas
             draw_x = scroll_x;
           }
         } else if (vitashell_config.view_mode == 1) {
-            // Center name below icon in grid
-            draw_x = x + (GRID_CELL_W - pgf_text_width(file_name)) / 2.0f;
+            truncateGridName(file_name, sizeof(file_name));
+            float name_width = vita2d_pgf_text_width(font, GRID_FONT_SIZE, file_name);
+            draw_x = x + (GRID_CELL_W - name_width) / 2.0f;
             draw_y = y + GRID_ICON_SIZE + 6;
-            if (strlen(file_name) > 16) {
-                strcpy(file_name + 13, "...");
-            }
         }
 
-        pgf_draw_text(draw_x + 1.0f, draw_y + 1.0f, T_ALPHA(COLOR_ALPHA(themeTextColor(vitashell_config.theme_preset), 140)), file_name);
-        pgf_draw_text(draw_x, draw_y, T_ALPHA(color), file_name);
+        if (vitashell_config.view_mode == 1) {
+          vita2d_pgf_draw_text(font, draw_x + 1.0f, draw_y + 21.0f,
+                              T_ALPHA(COLOR_ALPHA(themeTextColor(vitashell_config.theme_preset), 140)),
+                              GRID_FONT_SIZE, file_name);
+          vita2d_pgf_draw_text(font, draw_x, draw_y + 20.0f, T_ALPHA(color),
+                              GRID_FONT_SIZE, file_name);
+        } else {
+          pgf_draw_text(draw_x + 1.0f, draw_y + 1.0f, T_ALPHA(COLOR_ALPHA(themeTextColor(vitashell_config.theme_preset), 140)), file_name);
+          pgf_draw_text(draw_x, draw_y, T_ALPHA(color), file_name);
+        }
 
         if (vitashell_config.view_mode != 1) vita2d_disable_clipping();
 

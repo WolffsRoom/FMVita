@@ -22,6 +22,7 @@
 #include "file.h"
 
 #define NET_INIT_SIZE 1 * 1024 * 1024
+#define MAX_RECENT_FILES 100
 
 extern char vitashell_titleid[12];
 
@@ -41,6 +42,7 @@ typedef struct {
 vita2d_pgf *loadSystemFonts();
 
 int isSafeMode();
+void cleanupRecentFiles();
 void initVitaShell();
 void finishVitaShell();
 

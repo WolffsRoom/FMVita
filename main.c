@@ -49,6 +49,8 @@
 #include "pfs.h"
 #include "buttons.h"
 
+#include <psp2/registrymgr.h>
+
 int _newlib_heap_size_user = 128 * 1024 * 1024;
 
 static volatile int dialog_step = DIALOG_STEP_NONE;
@@ -59,6 +61,7 @@ static char compress_name[MAX_NAME_LENGTH];
 static SceUID usbdevice_modid = -1;
 
 static SceKernelLwMutexWork dialog_mutex;
+static int install_gif_suspended = 0;
 
 char vita_ip[16];
 unsigned short int vita_port;
@@ -474,6 +477,20 @@ void drawShellInfo(const char *path) {
       float bw = vita2d_texture_get_width(bbi);
       vita2d_draw_texture_part(bbi, sx+3.0f+(1.0f-pct)*bw, 9.0f, (1.0f-pct)*bw, 0, pct*bw, vita2d_texture_get_height(bbi));
       if (scePowerIsBatteryCharging()) vita2d_draw_texture(battery_bar_charge_image, sx+3.0f, 9.0f);
+      sx -= STATUS_BAR_SPACE_X;
+    }
+
+    int bluetooth_enabled = 0;
+    if (sceRegMgrGetKeyInt("/CONFIG/BT", "bt_enable", &bluetooth_enabled) >= 0 && bluetooth_enabled && bluetooth_image) {
+      sx -= vita2d_texture_get_width(bluetooth_image);
+      vita2d_draw_texture_tint(bluetooth_image, sx, 7, t_txt);
+      sx -= STATUS_BAR_SPACE_X;
+    }
+
+    int wifi_state = 0;
+    if (sceNetCtlInetGetState(&wifi_state) >= 0 && wifi_state == 3 && wifi_image) {
+      sx -= vita2d_texture_get_width(wifi_image);
+      vita2d_draw_texture_tint(wifi_image, sx, 7, t_txt);
     }
   }
 
@@ -696,6 +713,10 @@ int dialogSteps() {
     {
       if (msg_result == MESSAGE_DIALOG_RESULT_NONE ||
           msg_result == MESSAGE_DIALOG_RESULT_FINISHED) {
+        if (install_gif_suspended) {
+          resumeGifBackground();
+          install_gif_suspended = 0;
+        }
         refresh = REFRESH_MODE_NORMAL;
         setDialogStep(DIALOG_STEP_NONE);
       }
@@ -704,6 +725,10 @@ int dialogSteps() {
     }
     
     case DIALOG_STEP_CANCELED:
+      if (install_gif_suspended) {
+        resumeGifBackground();
+        install_gif_suspended = 0;
+      }
       refresh = REFRESH_MODE_NORMAL;
       setDialogStep(DIALOG_STEP_NONE);
       break;
@@ -1329,9 +1354,18 @@ int dialogSteps() {
 
         setDialogStep(DIALOG_STEP_INSTALLING);
 
+        if (vitashell_config.background_anim == 7) {
+          suspendGifBackground();
+          install_gif_suspended = 1;
+        }
+
         SceUID thid = sceKernelCreateThread("install_thread", (SceKernelThreadEntry)install_thread, 0x40, 0x100000, 0, 0, NULL);
-        if (thid >= 0)
+        if (thid >= 0) {
           sceKernelStartThread(thid, sizeof(InstallArguments), &args);
+        } else if (install_gif_suspended) {
+          resumeGifBackground();
+          install_gif_suspended = 0;
+        }
       }
 
       break;
@@ -1345,9 +1379,18 @@ int dialogSteps() {
 
         setDialogStep(DIALOG_STEP_INSTALLING);
 
+        if (vitashell_config.background_anim == 7) {
+          suspendGifBackground();
+          install_gif_suspended = 1;
+        }
+
         SceUID thid = sceKernelCreateThread("install_thread", (SceKernelThreadEntry)install_thread, 0x40, 0x100000, 0, 0, NULL);
-        if (thid >= 0)
+        if (thid >= 0) {
           sceKernelStartThread(thid, sizeof(InstallArguments), &args);
+        } else if (install_gif_suspended) {
+          resumeGifBackground();
+          install_gif_suspended = 0;
+        }
       }
 
       break;
@@ -1368,6 +1411,10 @@ int dialogSteps() {
     {
       if (msg_result == MESSAGE_DIALOG_RESULT_NONE ||
           msg_result == MESSAGE_DIALOG_RESULT_FINISHED) {
+        if (install_gif_suspended) {
+          resumeGifBackground();
+          install_gif_suspended = 0;
+        }
         if (install_list.length > 0) {
           initMessageDialog(MESSAGE_DIALOG_PROGRESS_BAR, language_container[INSTALLING]);
           setDialogStep(DIALOG_STEP_INSTALL_CONFIRMED);
@@ -1837,4 +1884,3 @@ int main(int argc, const char *argv[]) {
   
   return 0;
 }
-

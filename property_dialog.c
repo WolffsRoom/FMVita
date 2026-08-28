@@ -354,6 +354,39 @@ int initPropertyDialog(char *path, FileListEntry *entry) {
 }
 
 void propertyDialogCtrl() {
+  static int property_touching = 0;
+  static int property_touch_x = 0;
+  static int property_touch_y = 0;
+
+  if (property_dialog.status == PROPERTY_DIALOG_OPENED) {
+    if (touch.reportNum > 0) {
+      property_touching = 1;
+      property_touch_x = (touch.report[0].x * SCREEN_WIDTH) / 1920;
+      property_touch_y = (touch.report[0].y * SCREEN_HEIGHT) / 1088;
+    } else if (property_touching) {
+      property_touching = 0;
+
+      int visible_entries = 0;
+      for (int i = 0; i < N_PROPERTIES_ENTRIES; i++) {
+        if (property_entries[i].visibility != PROPERTY_ENTRY_INVISIBLE)
+          visible_entries++;
+      }
+
+      float string_y = property_dialog.y + SHELL_MARGIN_Y - 2.0f + visible_entries * FONT_Y_SPACE;
+      const char *ok_label = language_container[OK];
+      float total_w = BUTTON_SIZE + 6 + pgf_text_width(ok_label);
+      float bx = (SCREEN_WIDTH - total_w) / 2.0f;
+      float by = string_y + FONT_Y_SPACE;
+
+      if (property_touch_x >= bx - 20 && property_touch_x <= bx + total_w + 20 &&
+          property_touch_y >= by - 12 && property_touch_y <= by + BUTTON_SIZE + 16) {
+        pressed_pad[PAD_ENTER] = 1;
+      }
+    }
+  } else {
+    property_touching = 0;
+  }
+
   if (pressed_pad[PAD_ENTER]) {
     info_done = 1;
     sceKernelWaitThreadEnd(info_thid, NULL, NULL);

@@ -180,6 +180,92 @@ SceUID patch_modid = -1, kernel_modid = -1, user_modid = -1;
 // System params
 int language = 0, language_setting = 0, enter_button = 0, date_format = 0, time_format = 0;
 
+typedef struct {
+  char name[MAX_NAME_LENGTH];
+  SceDateTime mtime;
+  int valid;
+} RecentFile;
+
+static int compareRecentFiles(const void *first, const void *second) {
+  const RecentFile *a = first;
+  const RecentFile *b = second;
+
+#define COMPARE_DATE_FIELD(field) \
+  if (a->mtime.field != b->mtime.field) \
+    return (a->mtime.field < b->mtime.field) ? 1 : -1
+  COMPARE_DATE_FIELD(year);
+  COMPARE_DATE_FIELD(month);
+  COMPARE_DATE_FIELD(day);
+  COMPARE_DATE_FIELD(hour);
+  COMPARE_DATE_FIELD(minute);
+  COMPARE_DATE_FIELD(second);
+  COMPARE_DATE_FIELD(microsecond);
+#undef COMPARE_DATE_FIELD
+  return 0;
+}
+
+void cleanupRecentFiles() {
+  SceUID dfd = sceIoDopen(VITASHELL_RECENT_PATH);
+  if (dfd < 0)
+    return;
+
+  RecentFile *files = NULL;
+  size_t count = 0;
+  size_t capacity = 0;
+  SceIoDirent dir;
+
+  while (1) {
+    memset(&dir, 0, sizeof(dir));
+    int res = sceIoDread(dfd, &dir);
+    if (res <= 0)
+      break;
+    if (SCE_S_ISDIR(dir.d_stat.st_mode))
+      continue;
+
+    if (count == capacity) {
+      size_t new_capacity = capacity ? capacity * 2 : 128;
+      RecentFile *grown = realloc(files, new_capacity * sizeof(RecentFile));
+      if (!grown)
+        break;
+      files = grown;
+      capacity = new_capacity;
+    }
+
+    RecentFile *recent = &files[count++];
+    memset(recent, 0, sizeof(*recent));
+    strncpy(recent->name, dir.d_name, sizeof(recent->name) - 1);
+    memcpy(&recent->mtime, &dir.d_stat.st_mtime, sizeof(SceDateTime));
+
+    char path[MAX_PATH_LENGTH];
+    snprintf(path, sizeof(path), "%s%s", VITASHELL_RECENT_PATH, dir.d_name);
+    Symlink symlink;
+    memset(&symlink, 0, sizeof(symlink));
+    recent->valid = dir.d_stat.st_size <= SYMLINK_MAX_SIZE && resolveSimLink(&symlink, path) >= 0;
+    if (symlink.target_path)
+      free(symlink.target_path);
+  }
+  sceIoDclose(dfd);
+
+  size_t valid_count = 0;
+  for (size_t i = 0; i < count; i++) {
+    char path[MAX_PATH_LENGTH];
+    snprintf(path, sizeof(path), "%s%s", VITASHELL_RECENT_PATH, files[i].name);
+    if (!files[i].valid) {
+      sceIoRemove(path);
+    } else {
+      files[valid_count++] = files[i];
+    }
+  }
+
+  qsort(files, valid_count, sizeof(RecentFile), compareRecentFiles);
+  for (size_t i = MAX_RECENT_FILES; i < valid_count; i++) {
+    char path[MAX_PATH_LENGTH];
+    snprintf(path, sizeof(path), "%s%s", VITASHELL_RECENT_PATH, files[i].name);
+    sceIoRemove(path);
+  }
+  free(files);
+}
+
 int isSafeMode() {
   return is_safe_mode;
 }
@@ -444,6 +530,7 @@ void initVitaShell() {
   if (!checkFolderExist(VITASHELL_RECENT_PATH)) {
     sceIoMkdir(VITASHELL_RECENT_PATH, 0777);
   }
+  cleanupRecentFiles();
   time_last_recent_files = 0;
   time_last_bookmarks = 0;
 }
@@ -473,4 +560,3 @@ void finishVitaShell() {
   sceSysmoduleUnloadModule(SCE_SYSMODULE_PGF);
   sceSysmoduleUnloadModule(SCE_SYSMODULE_VIDEO_EXPORT);
 }
-

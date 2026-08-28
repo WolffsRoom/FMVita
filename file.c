@@ -1018,6 +1018,9 @@ int fileListGetDirectoryEntries(FileList *list, const char *path, int sort) {
   if (dfd < 0)
     return dfd;
 
+  const SceUInt64 scan_started = sceKernelGetSystemTimeWide();
+  int timed_out = 0;
+
   FileListEntry *entry = malloc(sizeof(FileListEntry));
   if (entry) {
     memset(entry, 0, sizeof(FileListEntry));
@@ -1033,6 +1036,11 @@ int fileListGetDirectoryEntries(FileList *list, const char *path, int sort) {
   int res = 0;
 
   do {
+    if (sceKernelGetSystemTimeWide() - scan_started >= 5 * 1000 * 1000) {
+      timed_out = 1;
+      break;
+    }
+
     SceIoDirent dir;
     memset(&dir, 0, sizeof(SceIoDirent));
 
@@ -1093,7 +1101,7 @@ int fileListGetDirectoryEntries(FileList *list, const char *path, int sort) {
 
   sceIoDclose(dfd);
 
-  return 0;
+  return timed_out ? VITASHELL_ERROR_DIRECTORY_TIMEOUT : 0;
 }
 
 int fileListGetEntries(FileList *list, const char *path, int sort) {
@@ -1154,7 +1162,7 @@ int resolveSimLink(Symlink *symlink, const char *path) {
 
 // return < 0 on error
 int createSymLink(const char *store_location, const char *target) {
-  SceUID fd = sceIoOpen(store_location, SCE_O_WRONLY | SCE_O_CREAT, 0777);
+  SceUID fd = sceIoOpen(store_location, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0777);
   if (fd < 0) {
     return VITASHELL_ERROR_SYMLINK_INTERNAL;
   }

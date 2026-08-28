@@ -1003,18 +1003,18 @@ int contextMenuMainEnterCallback(int sel, void *context) {
         strcpy(copy_list.path, file_list.path);
         copy_list.is_in_archive = isInArchive();
 
-        char *message;
-
-        // On marked entry
-        if (copy_list.length > 1 && fileListFindEntry(&copy_list, file_entry->name)) {
-          message = language_container[COPIED_FILES_FOLDERS];
+        char confirm_msg[512];
+        if (copy_list.length == 1) {
+          char display_name[MAX_NAME_LENGTH];
+          snprintf(display_name, sizeof(display_name), "%s", copy_list.head->name);
+          removeEndSlash(display_name);
+          snprintf(confirm_msg, sizeof(confirm_msg), "%s 1 %s:\n%s",
+                   copy_mode == COPY_MODE_MOVE ? "Moved" : "Copied",
+                   copy_list.head->is_folder ? "folder" : "file", display_name);
         } else {
-          message = language_container[file_entry->is_folder ? COPIED_FOLDER : COPIED_FILE];
+          snprintf(confirm_msg, sizeof(confirm_msg), "%s %d files.",
+                   copy_mode == COPY_MODE_MOVE ? "Moved" : "Copied", copy_list.length);
         }
-
-        // Copy message
-        char confirm_msg[128];
-        snprintf(confirm_msg, sizeof(confirm_msg), message, copy_list.length);
         setTouchConfirm(confirm_msg, touchInfoOk, touchInfoOk);
       }
 
@@ -1048,19 +1048,23 @@ int contextMenuMainEnterCallback(int sel, void *context) {
     {
       FileListEntry *file_entry = fileListGetNthEntry(&file_list, base_pos + rel_pos);
       if (file_entry) {
-        char *message;
         int is_folder = file_entry->is_folder;
 
         // On marked entry
         if (mark_list.length > 1 && fileListFindEntry(&mark_list, file_entry->name)) {
-          message = language_container[DELETE_FILES_FOLDERS_QUESTION];
           is_folder = 0;
-        } else {
-          message = language_container[file_entry->is_folder ? DELETE_FOLDER_QUESTION : DELETE_FILE_QUESTION];
         }
 
-        strncpy(delete_confirm_message, message, 511);
-        delete_confirm_message[511] = '\0';
+        if ((mark_list.length <= 1 || !fileListFindEntry(&mark_list, file_entry->name))) {
+          char display_name[MAX_NAME_LENGTH];
+          snprintf(display_name, sizeof(display_name), "%s", file_entry->name);
+          removeEndSlash(display_name);
+          snprintf(delete_confirm_message, sizeof(delete_confirm_message),
+                   "Delete 1 %s:\n%s", file_entry->is_folder ? "folder" : "file", display_name);
+        } else {
+          snprintf(delete_confirm_message, sizeof(delete_confirm_message),
+                   "Delete %d files?", mark_list.length);
+        }
         delete_confirm_is_folder = is_folder;
         setDialogStep(DIALOG_STEP_DELETE_CONFIRM_TOUCH);
       }
@@ -1076,9 +1080,10 @@ int contextMenuMainEnterCallback(int sel, void *context) {
         strcpy(name, file_entry->name);
         removeEndSlash(name);
 
-        initImeDialog(language_container[RENAME], name, MAX_NAME_LENGTH, SCE_IME_TYPE_DEFAULT, 0, 0);
-
-        setDialogStep(DIALOG_STEP_RENAME);
+        int res = initImeDialog(language_container[RENAME], name, MAX_NAME_LENGTH,
+                                SCE_IME_TYPE_DEFAULT, 0, 0);
+        if (res >= 0)
+          setDialogStep(DIALOG_STEP_RENAME);
       }
 
       break;
@@ -1356,9 +1361,10 @@ int contextMenuNewEnterCallback(int sel, void *context) {
 
         count++;
       }
-      initImeDialog(language_container[NEW_FILE], path + strlen(file_list.path),
-                    MAX_NAME_LENGTH, SCE_IME_TYPE_DEFAULT, 0, 0);
-      setDialogStep(DIALOG_STEP_NEW_FILE);
+      int res = initImeDialog(language_container[NEW_FILE], path + strlen(file_list.path),
+                              MAX_NAME_LENGTH, SCE_IME_TYPE_DEFAULT, 0, 0);
+      if (res >= 0)
+        setDialogStep(DIALOG_STEP_NEW_FILE);
       break;
     };
     case MENU_NEW_FOLDER: {
@@ -1381,9 +1387,10 @@ int contextMenuNewEnterCallback(int sel, void *context) {
         count++;
       }
 
-      initImeDialog(language_container[NEW_FOLDER], path + strlen(file_list.path),
-                    MAX_NAME_LENGTH, SCE_IME_TYPE_DEFAULT, 0, 0);
-      setDialogStep(DIALOG_STEP_NEW_FOLDER);
+      int res = initImeDialog(language_container[NEW_FOLDER], path + strlen(file_list.path),
+                              MAX_NAME_LENGTH, SCE_IME_TYPE_DEFAULT, 0, 0);
+      if (res >= 0)
+        setDialogStep(DIALOG_STEP_NEW_FOLDER);
       break;
     };
     case MENU_NEW_BOOKMARK: {

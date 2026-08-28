@@ -14,7 +14,7 @@ project(FileManager)
 include("${VITASDK}/share/vita.cmake" REQUIRED)
 set(VITA_APP_NAME "FileManager")
 set(VITA_TITLEID  "FILEMNGR1")
-set(VITA_VERSION  "06.01")
+set(VITA_VERSION  "06.02")
 
 # Flags and includes
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -std=gnu11 -Wl,-q -Wall -Os -Wno-unused-variable -Wno-unused-but-set-variable -Wno-format-truncation -fno-lto")
@@ -249,7 +249,6 @@ vita_create_vpk(FileManager.vpk ${VITA_TITLEID} eboot.bin
        l10n/spanish.txt l10n/spanish.txt
        l10n/swedish.txt l10n/swedish.txt
        l10n/turkish.txt l10n/turkish.txt
-       Theme/GIF/theme.gif Theme/GIF/theme.gif
        Theme/GIF/theme.png Theme/GIF/theme.png
 )
 

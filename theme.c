@@ -30,6 +30,8 @@ INCLUDE_EXTERN_RESOURCE(default_battery_bar_charge_png);
 INCLUDE_EXTERN_RESOURCE(default_battery_bar_green_png);
 INCLUDE_EXTERN_RESOURCE(default_battery_bar_red_png);
 INCLUDE_EXTERN_RESOURCE(default_battery_png);
+INCLUDE_EXTERN_RESOURCE(default_bluetooth_png);
+INCLUDE_EXTERN_RESOURCE(default_wifi_png);
 INCLUDE_EXTERN_RESOURCE(default_cover_png);
 INCLUDE_EXTERN_RESOURCE(default_fastforward_png);
 INCLUDE_EXTERN_RESOURCE(default_fastrewind_png);
@@ -128,12 +130,12 @@ int AUDIO_TIME_BAR_BG;
 vita2d_texture *folder_icon = NULL, *folder_symlink_icon = NULL, *file_icon = NULL,*file_symlink_icon = NULL, *archive_icon =NULL, *image_icon = NULL,
     *audio_icon = NULL, *sfo_icon = NULL, *text_icon = NULL,
          *ftp_image = NULL, *dialog_image = NULL, *context_image = NULL, *context_more_image = NULL, *settings_image = NULL, *battery_image = NULL,
-         *battery_bar_red_image = NULL, *battery_bar_green_image = NULL, *battery_bar_charge_image = NULL, *bg_browser_image = NULL, *bg_hex_image = NULL, *bg_text_image = NULL,
+         *battery_bar_red_image = NULL, *battery_bar_green_image = NULL, *battery_bar_charge_image = NULL, *bluetooth_image = NULL, *wifi_image = NULL, *bg_browser_image = NULL, *bg_hex_image = NULL, *bg_text_image = NULL,
          *bg_photo_image = NULL, *bg_audio_image = NULL, *cover_image = NULL, *play_image = NULL, *pause_image = NULL, *fastforward_image = NULL, *fastrewind_image = NULL,
     *button_fav = NULL, *button_plus = NULL;
 
 // Set when the "Icons" theme is selected: enables the dedicated icon set.
-int lg_icons_active = 0;
+int lg_icons_active = 1;
 
 // Liquid Glass / Icons set (used only when the "Icons" theme is active)
 vita2d_texture *lg_folder_icon = NULL, *lg_root_icon = NULL, *lg_parent_icon = NULL,
@@ -162,6 +164,8 @@ ThemeImage theme_images[] = {
   { "battery_bar_charge.png", &_binary_resources_default_battery_bar_charge_png_start, &battery_bar_charge_image },
   { "battery_bar_green.png", &_binary_resources_default_battery_bar_green_png_start, &battery_bar_green_image },
   { "battery_bar_red.png", &_binary_resources_default_battery_bar_red_png_start, &battery_bar_red_image },
+  { "bluetooth.png", &_binary_resources_default_bluetooth_png_start, &bluetooth_image },
+  { "wifi.png", &_binary_resources_default_wifi_png_start, &wifi_image },
   { "bg_audioplayer.png", NULL, &bg_audio_image },
   { "bg_browser.png", NULL, &bg_browser_image },
   { "bg_hexeditor.png", NULL, &bg_hex_image },
@@ -293,9 +297,10 @@ void loadTheme() {
     // Load theme config
     readConfig("ux0:FMVita/theme/theme.txt", theme_entries, sizeof(theme_entries) / sizeof(ConfigEntry));
 
-    lg_icons_active = (theme_name && strcasecmp(theme_name, "Icons") == 0);
+    // FMVita always uses its built-in icon set. Color themes remain independent.
+    lg_icons_active = 1;
 
-    if (theme_name && !lg_icons_active) {
+    if (0 && theme_name) {
       // Load colors config
       snprintf(path, MAX_PATH_LENGTH, "ux0:FMVita/theme/%s/colors.txt", theme_name);
       readConfig(path, colors_entries, sizeof(colors_entries) / sizeof(ConfigEntry));
@@ -403,6 +408,7 @@ static vita2d_texture *gif_texture = NULL;
 static int gif_current_frame = 0;
 static uint64_t gif_frame_time = 0;
 static char gif_loaded_path[MAX_PATH_LENGTH] = "";
+static int gif_background_suspended = 0;
 
 static vita2d_texture *png_bg_texture = NULL;
 
@@ -425,6 +431,18 @@ void freeGifBackground() {
   gif_channels = 0;
   gif_current_frame = 0;
   gif_loaded_path[0] = '\0';
+}
+
+void suspendGifBackground() {
+  gif_background_suspended = 1;
+  freeGifBackground();
+}
+
+void resumeGifBackground() {
+  if (!gif_background_suspended)
+    return;
+  gif_background_suspended = 0;
+  loadGifBackground();
 }
 
 static int verifyGifHeader(const char *path) {
@@ -493,7 +511,7 @@ static int verifyPngHeader(const char *path) {
 void loadGifBackground() {
   freeGifBackground();
 
-  if (vitashell_config.background_anim != 7)
+  if (vitashell_config.background_anim != 7 || gif_background_suspended)
     return;
 
   char path[MAX_PATH_LENGTH];
@@ -606,7 +624,7 @@ void loadPngBackground() {
 
 
 void updateGifBackground() {
-  if (vitashell_config.background_anim != 7) return;
+  if (vitashell_config.background_anim != 7 || gif_background_suspended) return;
 
   if (!gif_texture) {
     loadGifBackground();
@@ -670,4 +688,3 @@ void drawGifBackground() {
     vita2d_draw_rectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, themeBgColor(vitashell_config.theme_preset));
   }
 }
-

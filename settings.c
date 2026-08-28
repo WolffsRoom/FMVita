@@ -45,7 +45,7 @@ static char *select_button_options[3];
 static char *bg_anim_options[12];
 static char *transition_mode_options[6];
 static char *view_mode_options[4];
-static char *theme_preset_options[8];
+static char *theme_preset_options[9];
 
 static char *language_options[20];
 
@@ -100,9 +100,6 @@ SettingsMenuOption main_settings[] = {
     select_button_options, sizeof(select_button_options) / sizeof(char **), &vitashell_config.select_button },
   { VITASHELL_SETTINGS_TRANSITION_MODE, SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     transition_mode_options, 6, &vitashell_config.transition_mode },
-  { VITASHELL_SETTINGS_THEME,           SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
-    NULL, 0, NULL },
-
   { VITASHELL_SETTINGS_VIEW_MODE,       SETTINGS_OPTION_TYPE_OPTIONS, NULL, NULL, 0,
     view_mode_options, sizeof(view_mode_options) / sizeof(char **), &vitashell_config.view_mode },
 
@@ -169,7 +166,7 @@ void loadSettingsConfig() {
 
   // Clamp options to valid ranges so a stale saved value (e.g. the removed
   // Liquid Glass preset = 8) can't index past its options array and crash.
-  if (vitashell_config.theme_preset < 0 || vitashell_config.theme_preset > THEME_PRESET_CUSTOM)
+  if (vitashell_config.theme_preset < 0 || vitashell_config.theme_preset > THEME_PRESET_PINK)
     vitashell_config.theme_preset = THEME_PRESET_DARK;
 }
 
@@ -245,6 +242,7 @@ static void refreshSettingsLangStrings() {
   theme_preset_options[5] = language_container[THEME_BROWN];
   theme_preset_options[6] = language_container[THEME_GRAY];
   theme_preset_options[7] = language_container[THEME_CUSTOM];
+  theme_preset_options[8] = "Pink";
 
 }
 
@@ -323,8 +321,9 @@ void closeSettingsMenu() {
   if (changed) {
     saveSettingsConfig();
       
-    // Save theme config file
-    theme_entries[0].value = &theme_options[theme];
+    // The icon theme is fixed in FMVita and is no longer exposed in settings.
+    char *fixed_theme_name = "Icons";
+    theme_entries[0].value = &fixed_theme_name;
     writeConfig("ux0:FMVita/theme/theme.txt", theme_entries, sizeof(theme_entries) / sizeof(ConfigEntry));
     theme_entries[0].value = (void *)&theme_name;
   }
@@ -663,4 +662,3 @@ void settingsMenuCtrl() {
     closeSettingsMenu();
   }
 }
-

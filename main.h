@@ -342,7 +342,8 @@ void drawFtpTouchDialog();
 #define THEME_PRESET_BROWN  5
 #define THEME_PRESET_GRAY   6
 #define THEME_PRESET_CUSTOM 7
-#define THEME_PRESET_LIQUID_GLASS 8
+#define THEME_PRESET_PINK   8
+#define THEME_PRESET_LIQUID_GLASS 9
 
 extern int BACKGROUND_COLOR;
 extern int TITLE_COLOR;
@@ -372,7 +373,8 @@ static inline unsigned int themeTopbarBg(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(28, 12, 48, 245);
     case THEME_PRESET_BROWN: return RGBA8(40, 26, 14, 245);
     case THEME_PRESET_GRAY:  return RGBA8(45, 45, 45, 245);
-    default:                 return RGBA8(14, 18, 28, 245);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 245);
+    default:                 return RGBA8(12, 12, 12, 245);
   }
 }
 static inline unsigned int themeTopbarText(int preset) {
@@ -380,7 +382,8 @@ static inline unsigned int themeTopbarText(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(25, 30, 45, 255);
     case THEME_PRESET_GRAY:  return RGBA8(220, 220, 220, 255);
-    default:                 return RGBA8(215, 218, 228, 255);
+    case THEME_PRESET_PINK:  return RGBA8(255, 250, 253, 255);
+    default:                 return RGBA8(235, 235, 235, 255);
   }
 }
 static inline unsigned int themeBgColor(int preset) {
@@ -393,7 +396,8 @@ static inline unsigned int themeBgColor(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(18, 10, 28, 255);
     case THEME_PRESET_BROWN: return RGBA8(22, 16, 8, 255);
     case THEME_PRESET_GRAY:  return RGBA8(20, 20, 20, 255);
-    default:                 return RGBA8(8, 12, 18, 255);
+    case THEME_PRESET_PINK:  return RGBA8(255, 220, 236, 255);
+    default:                 return RGBA8(0, 0, 0, 255);
   }
 }
 static inline unsigned int themeListBg(int preset) {
@@ -405,7 +409,8 @@ static inline unsigned int themeListBg(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(22, 14, 34, 255);
     case THEME_PRESET_BROWN: return RGBA8(30, 22, 12, 255);
     case THEME_PRESET_GRAY:  return RGBA8(30, 30, 30, 255);
-    default:                 return RGBA8(12, 16, 24, 255);
+    case THEME_PRESET_PINK:  return RGBA8(255, 235, 245, 255);
+    default:                 return RGBA8(18, 18, 18, 255);
   }
 }
 static inline unsigned int themeCardBg(int preset) {
@@ -418,7 +423,8 @@ static inline unsigned int themeCardBg(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(22, 14, 38, 220);
     case THEME_PRESET_BROWN: return RGBA8(30, 22, 12, 220);
     case THEME_PRESET_GRAY:  return RGBA8(25, 25, 25, 220);
-    default:                 return RGBA8(10, 14, 22, 220);
+    case THEME_PRESET_PINK:  return RGBA8(255, 200, 225, 220);
+    default:                 return RGBA8(28, 28, 28, 220);
   }
 }
 static inline unsigned int themeButtonDefault(int preset) {
@@ -426,7 +432,8 @@ static inline unsigned int themeButtonDefault(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(160, 165, 175, 220);
     case THEME_PRESET_GRAY:  return RGBA8(80, 80, 80, 220);
-    default:                 return RGBA8(100, 108, 128, 220);
+    case THEME_PRESET_PINK:  return RGBA8(235, 135, 180, 220);
+    default:                 return RGBA8(65, 65, 65, 220);
   }
 }
 static inline unsigned int themeButtonAccent(int preset) {
@@ -437,7 +444,8 @@ static inline unsigned int themeButtonAccent(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(130, 45, 215, 220);
     case THEME_PRESET_BROWN: return RGBA8(155, 105, 38, 220);
     case THEME_PRESET_GRAY:  return RGBA8(120, 120, 120, 220);
-    default:                 return RGBA8(35, 90, 210, 220);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 220);
+    default:                 return RGBA8(170, 170, 170, 220);
   }
 }
 static inline unsigned int themeButtonSuccess(int preset) {
@@ -461,7 +469,8 @@ static inline unsigned int themeTextColor(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(25, 30, 45, 255);
     case THEME_PRESET_GRAY:  return RGBA8(210, 210, 210, 255);
-    default:                 return RGBA8(220, 225, 235, 255);
+    case THEME_PRESET_PINK:  return RGBA8(65, 15, 40, 255);
+    default:                 return RGBA8(225, 225, 225, 255);
   }
 }
 static inline unsigned int themeTextDim(int preset) {
@@ -469,7 +478,8 @@ static inline unsigned int themeTextDim(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(80, 85, 100, 255);
     case THEME_PRESET_GRAY:  return RGBA8(140, 140, 140, 255);
-    default:                 return RGBA8(160, 170, 190, 255);
+    case THEME_PRESET_PINK:  return RGBA8(135, 65, 95, 255);
+    default:                 return RGBA8(145, 145, 145, 255);
   }
 }
 static inline unsigned int themeFolderColor(int preset) {
@@ -481,7 +491,8 @@ static inline unsigned int themeFolderColor(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(180, 100, 255, 255);
     case THEME_PRESET_BROWN: return RGBA8(200, 160, 80, 255);
     case THEME_PRESET_GRAY:  return RGBA8(180, 180, 180, 255);
-    default:                 return RGBA8(60, 180, 240, 255);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 255);
+    default:                 return RGBA8(185, 185, 185, 255);
   }
 }
 static inline unsigned int themeAccentColor(int preset) {
@@ -494,7 +505,8 @@ static inline unsigned int themeAccentColor(int preset) {
     case THEME_PRESET_PURPLE:return RGBA8(140, 60, 220, 255);
     case THEME_PRESET_BROWN: return RGBA8(170, 120, 40, 255);
     case THEME_PRESET_GRAY:  return RGBA8(160, 160, 160, 255);
-    default:                 return RGBA8(60, 150, 255, 255);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 255);
+    default:                 return RGBA8(170, 170, 170, 255);
   }
 }
 static inline unsigned int themeDialogBg(int preset) {
@@ -502,7 +514,8 @@ static inline unsigned int themeDialogBg(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(230, 228, 222, 250);
     case THEME_PRESET_GRAY:  return RGBA8(35, 35, 35, 248);
-    default:                 return RGBA8(15, 20, 30, 248);
+    case THEME_PRESET_PINK:  return RGBA8(255, 225, 240, 250);
+    default:                 return RGBA8(24, 24, 24, 248);
   }
 }
 static inline unsigned int themeSelectionBg(int preset) {
@@ -510,7 +523,8 @@ static inline unsigned int themeSelectionBg(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(42, 88, 175, 40);
     case THEME_PRESET_GRAY:  return RGBA8(100, 100, 100, 60);
-    default:                 return RGBA8(40, 100, 220, 60);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 55);
+    default:                 return RGBA8(145, 145, 145, 60);
   }
 }
 static inline unsigned int themeSelectionLine(int preset) {
@@ -518,7 +532,8 @@ static inline unsigned int themeSelectionLine(int preset) {
   switch (preset) {
     case THEME_PRESET_LIGHT: return RGBA8(42, 88, 175, 180);
     case THEME_PRESET_GRAY:  return RGBA8(150, 150, 150, 180);
-    default:                 return RGBA8(60, 150, 255, 180);
+    case THEME_PRESET_PINK:  return RGBA8(255, 20, 147, 190);
+    default:                 return RGBA8(180, 180, 180, 180);
   }
 }
 
@@ -538,4 +553,3 @@ extern char undo_dst[MAX_PATH_LENGTH];
 void undoLastOperation(void);
 
 #endif
-
