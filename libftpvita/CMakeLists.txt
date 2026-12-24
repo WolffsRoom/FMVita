@@ -3,6 +3,7 @@
 # the archive installed with VitaSDK.
 add_library(ftpvita STATIC
   ftpvita.c
+  path_key.c
   transfer.c
 )
 

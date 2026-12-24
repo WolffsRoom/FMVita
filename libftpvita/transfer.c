@@ -3,8 +3,8 @@
  * Adapted from devnoname120/vitacompanion (MIT).
  */
 #include "transfer.h"
+#include "path_key.h"
 
-#include <stdio.h>
 #include <string.h>
 
 #include <psp2/kernel/threadmgr.h>
@@ -31,10 +31,8 @@ void ftpvita_transfer_fini(void)
 int ftpvita_transfer_acquire(ftpvita_lease_t *lease, const char *path, int write)
 {
 	ftpvita_lease_t *it;
-	int len;
 
-	len = snprintf(lease->key, sizeof(lease->key), "%s", path);
-	if (len < 0 || len >= (int)sizeof(lease->key))
+	if (ftpvita_path_key(path, lease->key, sizeof(lease->key)) < 0)
 		return FTPVITA_TRANSFER_ERROR;
 	lease->write = write;
 
