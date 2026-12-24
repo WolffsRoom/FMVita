@@ -36,6 +36,8 @@
 /* Data sockets only. Control sockets stay blocking: an idle client is normal. */
 #define DATA_SOCKET_TIMEOUT_US (15 * 1000 * 1000)
 
+#define FTP_ERROR_ENOSPC ((int)0x8001001C) /* SCE errno: no space left */
+
 #define MAX_DEVICES 16
 #define MAX_CUSTOM_COMMANDS 16
 
@@ -665,6 +667,29 @@ static void cmd_RETR_func(ftpvita_client_info_t *client)
 	send_file(client, get_vita_path(dest_path));
 }
 
+/* Returns 0 once everything is on disk, otherwise a negative error. A write
+ * that makes no progress means the device is full. */
+static int file_write_all(SceUID fd, const unsigned char *buffer, unsigned int len)
+{
+	while (len > 0) {
+		int written = sceIoWrite(fd, buffer, len);
+
+		if (written <= 0)
+			return written < 0 ? written : FTP_ERROR_ENOSPC;
+		buffer += written;
+		len -= written;
+	}
+
+	return 0;
+}
+
+static const char *write_error_reply(int error)
+{
+	return error == FTP_ERROR_ENOSPC ?
+		"452 Insufficient storage space." FTPVITA_EOL :
+		"451 Error writing the file." FTPVITA_EOL;
+}
+
 static void receive_file(ftpvita_client_info_t *client, const char *path)
 {
 	unsigned char *buffer;
@@ -684,6 +709,10 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 		return;
 	}
 
+	/* Resumed and appended uploads keep their data if the disk fills up. */
+	int resuming = client->restore_point != 0;
+	int write_error = 0;
+
 	int mode = SCE_O_CREAT | SCE_O_RDWR;
 	/* if we resume broken - append missing part
 	 * else - overwrite file */
@@ -701,11 +730,25 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 		client_send_ctrl_msg(client, "150 Opening Image mode data transfer." FTPVITA_EOL);
 
 		while ((bytes_recv = client_recv_data_raw(client, buffer, file_buf_size)) > 0) {
-			sceIoWrite(fd, buffer, bytes_recv);
+			write_error = file_write_all(fd, buffer, bytes_recv);
+			if (write_error < 0)
+				break;
 		}
 
-		sceIoClose(fd);
+		/* Buffered data can still fail to reach the card here */
+		int close_error = sceIoClose(fd);
+		if (write_error == 0 && close_error < 0)
+			write_error = close_error;
+
 		client->restore_point = 0;
+		if (write_error < 0) {
+			if (!resuming)
+				sceIoRemove(path);
+			ftpvita_transfer_release(&lease);
+			client_close_data_connection(client);
+			client_send_ctrl_msg(client, write_error_reply(write_error));
+			return;
+		}
 		if (bytes_recv == 0) {
 			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
@@ -718,7 +761,8 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 	} else {
 		ftpvita_transfer_release(&lease);
-		client_reject_transfer(client, "550 File not found." FTPVITA_EOL);
+		client_reject_transfer(client, (int)fd == FTP_ERROR_ENOSPC ?
+			write_error_reply(fd) : "550 File not found." FTPVITA_EOL);
 	}
 }
 
