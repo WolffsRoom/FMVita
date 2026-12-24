@@ -7,10 +7,16 @@
 | Every commit builds (VitaSDK container, GCC 15.2.0) | build only | pass, 15 warnings as before, none in `libftpvita/` |
 | `tests/ftp-host/run.sh` (13 tests, ASan + UBSan, 5 consecutive runs) | Linux, psp2 calls emulated | pass |
 | `tests/ftp_hardware.py` | Linux, against the emulated server | pass |
-| Anything on a PS Vita or PS TV | hardware | **not run** |
+| `tests/ftp_hardware.py`, code of commit `09caa46`, 2026-12-24 | PS Vita / PS TV over Wi-Fi | pass, 0 failures |
+| Everything in the unchecked items below | hardware | **not run** |
 
-The builds used a placeholder for `resources/umass.skprx`, which is not in the
-repository. Those VPKs must not be installed.
+The container builds used a placeholder for `resources/umass.skprx`, which is
+not in the repository. Those VPKs must not be installed. The hardware run used a
+build with the real module.
+
+The first hardware run found a bug the host tests had missed (relative
+`ux0:data/...` paths answered 550). It is fixed and the emulation now rejects
+such paths too.
 
 The host tests replace the Vita kernel, file system and network stack. They say
 nothing about socket timeout and abort behaviour, `sceIoWrite` results on a full
@@ -20,7 +26,7 @@ card, file system case folding, memory use or throughput on a device.
 
 Build with the real `umass.skprx`, install, start FTP (SELECT), keep Wi-Fi on.
 
-- [ ] `python3 tests/ftp_hardware.py <vita-ip>` reports 0 failures
+- [x] `python3 tests/ftp_hardware.py <vita-ip>` reports 0 failures
       (1/8 MiB SHA-256, 4 parallel uploads, refused 5th, same-path and alias
       writers, parallel alias reads, slot reuse, REST)
 - [ ] The FTP dialog shows the file name during upload and download
