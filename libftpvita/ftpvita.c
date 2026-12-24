@@ -28,7 +28,7 @@
 
 #define FTP_PORT 1337
 #define NET_INIT_SIZE (64 * 1024)
-#define DEFAULT_FILE_BUF_SIZE (4 * 1024 * 1024)
+#define DEFAULT_FILE_BUF_SIZE FTPVITA_TRANSFER_BUF_SIZE
 
 #define FTP_DEFAULT_PATH   "/"
 
@@ -538,6 +538,10 @@ static int client_admit_transfer(ftpvita_client_info_t *client,
 	case FTPVITA_TRANSFER_PATH_BUSY:
 		client_reject_transfer(client, "450 File busy." FTPVITA_EOL);
 		return 0;
+	case FTPVITA_TRANSFER_NO_SLOT:
+		client_reject_transfer(client,
+			"450 Transfer slot unavailable; retry later." FTPVITA_EOL);
+		return 0;
 	default:
 		client_reject_transfer(client, "451 Transfer admission failed." FTPVITA_EOL);
 		return 0;
@@ -560,13 +564,7 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 
 		sceIoLseek32(fd, client->restore_point, SCE_SEEK_SET);
 
-		buffer = malloc(file_buf_size);
-		if (buffer == NULL) {
-			sceIoClose(fd);
-			ftpvita_transfer_release(&lease);
-			client_send_ctrl_msg(client, "550 Could not allocate memory." FTPVITA_EOL);
-			return;
-		}
+		buffer = lease.buffer;
 
 		client_open_data_connection(client);
 		client_send_ctrl_msg(client, "150 Opening Image mode data transfer." FTPVITA_EOL);
@@ -576,7 +574,6 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 		}
 
 		sceIoClose(fd);
-		free(buffer);
 		client->restore_point = 0;
 		ftpvita_transfer_release(&lease);
 		client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
@@ -641,13 +638,7 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 	if ((fd = sceIoOpen(path, mode, 0777)) >= 0) {
 
-		buffer = malloc(file_buf_size);
-		if (buffer == NULL) {
-			sceIoClose(fd);
-			ftpvita_transfer_release(&lease);
-			client_send_ctrl_msg(client, "550 Could not allocate memory." FTPVITA_EOL);
-			return;
-		}
+		buffer = lease.buffer;
 
 		client_open_data_connection(client);
 		client_send_ctrl_msg(client, "150 Opening Image mode data transfer." FTPVITA_EOL);
@@ -657,7 +648,6 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 		}
 
 		sceIoClose(fd);
-		free(buffer);
 		client->restore_point = 0;
 		if (bytes_recv == 0) {
 			ftpvita_transfer_release(&lease);
@@ -1171,7 +1161,7 @@ int ftpvita_init(char *vita_ip, unsigned short int *vita_port)
 	/* Save the IP of PSVita to a global variable */
 	sceNetInetPton(SCE_NET_AF_INET, info.ip_address, &vita_addr);
 
-	ret = ftpvita_transfer_init();
+	ret = ftpvita_transfer_init(file_buf_size);
 	if (ret < 0)
 		goto error_netctlgetinfo;
 
