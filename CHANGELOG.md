@@ -7,6 +7,10 @@ FTP server hardening, adapted from devnoname120/vitacompanion. libftpvita is now
 - Stalled data connections time out after 15 seconds. A failed data connection no longer truncates the target file.
 - A full memory card is reported (452) instead of "Transfer completed" (VitaShell issue #62).
 - Invalid REST offsets are refused.
+- Fixed a stack overflow triggered by a long command name.
+- An aborted resume or append no longer deletes the file.
+- The FTP dialog shows the current file again.
+- Toolbar labels no longer overlap in German and other long translations.
 
 ### Changelog 2.02
 - Reverted PSM refresh due to crashes.

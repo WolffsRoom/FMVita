@@ -5,7 +5,7 @@
 | Check | Where | Result |
 |---|---|---|
 | Every commit builds (VitaSDK container, GCC 15.2.0) | build only | pass, 15 warnings as before, none in `libftpvita/` |
-| `tests/ftp-host/run.sh` (11 tests, ASan + UBSan, 5 consecutive runs) | Linux, psp2 calls emulated | pass |
+| `tests/ftp-host/run.sh` (13 tests, ASan + UBSan, 5 consecutive runs) | Linux, psp2 calls emulated | pass |
 | `tests/ftp_hardware.py` | Linux, against the emulated server | pass |
 | Anything on a PS Vita or PS TV | hardware | **not run** |
 
@@ -23,7 +23,8 @@ Build with the real `umass.skprx`, install, start FTP (SELECT), keep Wi-Fi on.
 - [ ] `python3 tests/ftp_hardware.py <vita-ip>` reports 0 failures
       (1/8 MiB SHA-256, 4 parallel uploads, refused 5th, same-path and alias
       writers, parallel alias reads, slot reuse, REST)
-- [ ] An upload-in-progress status and the FTP dialog look as before
+- [ ] The FTP dialog shows the file name during upload and download
+- [ ] Toolbar in German and Russian: every label stays inside its button
 - [ ] Stop FTP during a transfer: the app stays responsive, FTP starts again
 - [ ] Turn client Wi-Fi off mid-transfer: after about 15 s a new transfer works
 - [ ] A PASV data connection that is never opened answers 425 after about 15 s
