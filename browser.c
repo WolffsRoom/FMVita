@@ -1764,7 +1764,7 @@ skip_touch_processing:
                         snprintf(undo_dst, MAX_PATH_LENGTH, "%s", new_path);
                         undo_type = UNDO_MOVE;
                         undo_available = 1;
-                        setTouchConfirm("Mover arquivo?", dragConfirmYes, dragConfirmNo);
+                        setTouchConfirm(language_container[MOVE_FILE_QUESTION], dragConfirmYes, dragConfirmNo);
                     }
                      drag_file_active = 0;
                      is_touching = 0;

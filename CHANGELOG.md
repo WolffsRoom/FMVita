@@ -11,6 +11,7 @@ FTP server hardening, adapted from devnoname120/vitacompanion. libftpvita is now
 - Fixed a stack overflow triggered by a long command name.
 - An aborted resume or append no longer deletes the file.
 - The FTP dialog shows the current file again.
+- The FTP status messages and the drag-to-move question are translatable instead of hardcoded Portuguese. German translation completed.
 - Toolbar labels no longer overlap in German and other long translations.
 
 ### Changelog 2.02
