@@ -1,5 +1,17 @@
 # Changelog
 
+### FMVita unreleased
+FTP server hardening, adapted from devnoname120/vitacompanion. libftpvita is now built from `libftpvita/`.
+- Writing to a file that is already being transferred is refused with "450 File busy.", including path aliases. Parallel reads are still allowed.
+- At most 4 transfers at once, using fixed 64 KiB buffers. A 5th gets "450 Transfer slot unavailable; retry later." and stays connected.
+- Stalled data connections time out after 15 seconds. A failed data connection no longer truncates the target file.
+- A full memory card is reported (452) instead of "Transfer completed" (VitaShell issue #62).
+- Invalid REST offsets are refused.
+- Paths like "ux0:data/file" or "uma0:/file" sent from the FTP root now work.
+- Fixed a stack overflow triggered by a long command name.
+- An aborted resume or append no longer deletes the file.
+- The FTP dialog shows the current file again.
+
 ### Changelog 2.02
 - Reverted PSM refresh due to crashes.
 

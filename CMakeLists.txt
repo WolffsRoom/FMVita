@@ -27,6 +27,7 @@ add_subdirectory(modules/kernel)
 add_subdirectory(modules/user)
 add_subdirectory(modules/patch)
 add_subdirectory(modules/usbdevice)
+add_subdirectory(libftpvita)
 
 include_directories(
   modules/kernel
