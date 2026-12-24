@@ -33,6 +33,9 @@
 
 #define FTP_DEFAULT_PATH   "/"
 
+/* Data sockets only. Control sockets stay blocking: an idle client is normal. */
+#define DATA_SOCKET_TIMEOUT_US (15 * 1000 * 1000)
+
 #define MAX_DEVICES 16
 #define MAX_CUSTOM_COMMANDS 16
 
@@ -93,13 +96,14 @@ static void log_func(ftpvita_log_cb_t log_cb, const char *s, ...)
 #define client_send_ctrl_msg(cl, str) \
 	sceNetSend(cl->ctrl_sockfd, str, strlen(str), 0)
 
-static inline void client_send_data_msg(ftpvita_client_info_t *client, const char *str)
+static void socket_set_data_timeouts(int socket)
 {
-	if (client->data_con_type == FTP_DATA_CONNECTION_ACTIVE) {
-		sceNetSend(client->data_sockfd, str, strlen(str), 0);
-	} else {
-		sceNetSend(client->pasv_sockfd, str, strlen(str), 0);
-	}
+	int timeout_us = DATA_SOCKET_TIMEOUT_US;
+
+	sceNetSetsockopt(socket, SCE_NET_SOL_SOCKET, SCE_NET_SO_SNDTIMEO,
+		&timeout_us, sizeof(timeout_us));
+	sceNetSetsockopt(socket, SCE_NET_SOL_SOCKET, SCE_NET_SO_RCVTIMEO,
+		&timeout_us, sizeof(timeout_us));
 }
 
 static inline int client_recv_data_raw(ftpvita_client_info_t *client, void *buf, unsigned int len)
@@ -111,13 +115,28 @@ static inline int client_recv_data_raw(ftpvita_client_info_t *client, void *buf,
 	}
 }
 
-static inline void client_send_data_raw(ftpvita_client_info_t *client, const void *buf, unsigned int len)
+/* Returns 0 once everything is sent, -1 on error, timeout or disconnect. */
+static int client_send_data_raw(ftpvita_client_info_t *client, const void *buf, unsigned int len)
 {
-	if (client->data_con_type == FTP_DATA_CONNECTION_ACTIVE) {
-		sceNetSend(client->data_sockfd, buf, len, 0);
-	} else {
-		sceNetSend(client->pasv_sockfd, buf, len, 0);
+	const unsigned char *bytes = buf;
+	int sockfd = client->data_con_type == FTP_DATA_CONNECTION_ACTIVE ?
+		client->data_sockfd : client->pasv_sockfd;
+
+	while (len > 0) {
+		int sent = sceNetSend(sockfd, bytes, len, 0);
+
+		if (sent <= 0)
+			return -1;
+		bytes += sent;
+		len -= sent;
 	}
+
+	return 0;
+}
+
+static int client_send_data_msg(ftpvita_client_info_t *client, const char *str)
+{
+	return client_send_data_raw(client, str, strlen(str));
 }
 
 static inline const char *get_vita_path(const char *path)
@@ -182,6 +201,7 @@ static void cmd_PASV_func(ftpvita_client_info_t *client)
 		SCE_NET_AF_INET,
 		SCE_NET_SOCK_STREAM,
 		0);
+	socket_set_data_timeouts(client->data_sockfd);
 
 	DEBUG("PASV data socket fd: %d\n", client->data_sockfd);
 
@@ -257,6 +277,7 @@ static void cmd_PORT_func(ftpvita_client_info_t *client)
 		SCE_NET_AF_INET,
 		SCE_NET_SOCK_STREAM,
 		0);
+	socket_set_data_timeouts(client->data_sockfd);
 
 	DEBUG("Client %i data socket fd: %d\n", client->num,
 		client->data_sockfd);
@@ -272,10 +293,9 @@ static void cmd_PORT_func(ftpvita_client_info_t *client)
 	client_send_ctrl_msg(client, "200 PORT command successful!" FTPVITA_EOL);
 }
 
-static void client_open_data_connection(ftpvita_client_info_t *client)
+static int client_open_data_connection(ftpvita_client_info_t *client)
 {
 	int ret;
-	UNUSED(ret);
 
 	unsigned int addrlen;
 
@@ -286,14 +306,21 @@ static void client_open_data_connection(ftpvita_client_info_t *client)
 			sizeof(client->data_sockaddr));
 
 		DEBUG("sceNetConnect(): 0x%08X\n", ret);
-	} else {
+		return ret;
+	} else if (client->data_con_type == FTP_DATA_CONNECTION_PASSIVE) {
 		/* Listen to the client using the data socket */
 		addrlen = sizeof(client->pasv_sockaddr);
 		client->pasv_sockfd = sceNetAccept(client->data_sockfd,
 			(SceNetSockaddr *)&client->pasv_sockaddr,
 			&addrlen);
 		DEBUG("PASV client fd: 0x%08X\n", client->pasv_sockfd);
+		if (client->pasv_sockfd >= 0)
+			socket_set_data_timeouts(client->pasv_sockfd);
+		return client->pasv_sockfd;
 	}
+
+	/* No PASV or PORT before the transfer command */
+	return -1;
 }
 
 static void client_close_data_connection(ftpvita_client_info_t *client)
@@ -361,25 +388,34 @@ static void send_LIST(ftpvita_client_info_t *client, const char *path)
 
 	client_send_ctrl_msg(client, "150 Opening ASCII mode data transfer for LIST." FTPVITA_EOL);
 
-	client_open_data_connection(client);
+	int failed = 0;
+
+	if (client_open_data_connection(client) < 0) {
+		if (!send_devices)
+			sceIoDclose(dir);
+		if (client->data_con_type != FTP_DATA_CONNECTION_NONE)
+			client_close_data_connection(client);
+		client_send_ctrl_msg(client, "425 Cannot open data connection." FTPVITA_EOL);
+		return;
+	}
 
 	if (send_devices) {
-		for (i = 0; i < MAX_DEVICES; i++) {
+		for (i = 0; i < MAX_DEVICES && !failed; i++) {
 			if (device_list[i].valid) {
 				devname = device_list[i].name;
 				if (sceIoGetstat(devname, &stat) >= 0) {
 					gen_list_format(buffer, sizeof(buffer),	1, &stat, devname);
-					client_send_data_msg(client, buffer);
+					failed = client_send_data_msg(client, buffer) < 0;
 				}
 			}
 		}
 	} else {
 		memset(&dirent, 0, sizeof(dirent));
 
-		while (sceIoDread(dir, &dirent) > 0) {
+		while (!failed && sceIoDread(dir, &dirent) > 0) {
 			gen_list_format(buffer, sizeof(buffer), SCE_S_ISDIR(dirent.d_stat.st_mode),
 				&dirent.d_stat, dirent.d_name);
-			client_send_data_msg(client, buffer);
+			failed = client_send_data_msg(client, buffer) < 0;
 			memset(&dirent, 0, sizeof(dirent));
 			memset(buffer, 0, sizeof(buffer));
 		}
@@ -390,7 +426,9 @@ static void send_LIST(ftpvita_client_info_t *client, const char *path)
 	DEBUG("Done sending LIST\n");
 
 	client_close_data_connection(client);
-	client_send_ctrl_msg(client, "226 Transfer complete." FTPVITA_EOL);
+	client_send_ctrl_msg(client, failed ?
+		"426 Connection closed; transfer aborted." FTPVITA_EOL :
+		"226 Transfer complete." FTPVITA_EOL);
 }
 
 static void cmd_LIST_func(ftpvita_client_info_t *client)
@@ -553,7 +591,6 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 {
 	unsigned char *buffer;
 	SceUID fd;
-	unsigned int bytes_read;
 	ftpvita_lease_t lease;
 
 	if (!client_admit_transfer(client, &lease, path, 0))
@@ -567,17 +604,30 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 
 		buffer = lease.buffer;
 
-		client_open_data_connection(client);
+		if (client_open_data_connection(client) < 0) {
+			sceIoClose(fd);
+			ftpvita_transfer_release(&lease);
+			client_reject_transfer(client, "425 Cannot open data connection." FTPVITA_EOL);
+			return;
+		}
 		client_send_ctrl_msg(client, "150 Opening Image mode data transfer." FTPVITA_EOL);
 
-		while ((bytes_read = sceIoRead (fd, buffer, file_buf_size)) > 0) {
-			client_send_data_raw(client, buffer, bytes_read);
+		int failed = 0;
+		int bytes_read;
+
+		while ((bytes_read = sceIoRead(fd, buffer, file_buf_size)) > 0) {
+			if (client_send_data_raw(client, buffer, bytes_read) < 0) {
+				failed = 1;
+				break;
+			}
 		}
 
 		sceIoClose(fd);
 		client->restore_point = 0;
 		ftpvita_transfer_release(&lease);
-		client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
+		client_send_ctrl_msg(client, failed || bytes_read < 0 ?
+			"426 Connection closed; transfer aborted." FTPVITA_EOL :
+			"226 Transfer completed." FTPVITA_EOL);
 		client_close_data_connection(client);
 
 	} else {
@@ -627,6 +677,13 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 	DEBUG("Opening: %s\n", path);
 
+	/* Connect first: a failed data connection must not truncate the file. */
+	if (client_open_data_connection(client) < 0) {
+		ftpvita_transfer_release(&lease);
+		client_reject_transfer(client, "425 Cannot open data connection." FTPVITA_EOL);
+		return;
+	}
+
 	int mode = SCE_O_CREAT | SCE_O_RDWR;
 	/* if we resume broken - append missing part
 	 * else - overwrite file */
@@ -641,7 +698,6 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 		buffer = lease.buffer;
 
-		client_open_data_connection(client);
 		client_send_ctrl_msg(client, "150 Opening Image mode data transfer." FTPVITA_EOL);
 
 		while ((bytes_recv = client_recv_data_raw(client, buffer, file_buf_size)) > 0) {
@@ -662,7 +718,7 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 	} else {
 		ftpvita_transfer_release(&lease);
-		client_send_ctrl_msg(client, "550 File not found." FTPVITA_EOL);
+		client_reject_transfer(client, "550 File not found." FTPVITA_EOL);
 	}
 }
 
