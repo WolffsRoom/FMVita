@@ -5,6 +5,7 @@
 #include "ftpvita.h"
 #include "transfer.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -782,11 +783,47 @@ static void cmd_SIZE_func(ftpvita_client_info_t *client)
 	client_send_ctrl_msg(client, cmd);
 }
 
+/* Digits only, at most INT_MAX (the range of sceIoLseek32). */
+static int parse_restart_offset(const char *args, unsigned int *offset)
+{
+	unsigned int value = 0;
+	const char *p = args;
+
+	while (*p == ' ')
+		p++;
+	if (*p < '0' || *p > '9')
+		return 0;
+
+	for (; *p >= '0' && *p <= '9'; p++) {
+		unsigned int digit = *p - '0';
+
+		if (value > (INT_MAX - digit) / 10)
+			return 0;
+		value = value * 10 + digit;
+	}
+
+	while (*p == ' ' || *p == '\r' || *p == '\n')
+		p++;
+	if (*p != '\0')
+		return 0;
+
+	*offset = value;
+	return 1;
+}
+
 static void cmd_REST_func(ftpvita_client_info_t *client)
 {
 	char cmd[64];
-	sscanf(client->recv_buffer, "%*[^ ] %d", &client->restore_point);
-	sprintf(cmd, "350 Resuming at %d" FTPVITA_EOL, client->restore_point);
+	unsigned int offset;
+
+	client->restore_point = 0;
+	if (!parse_restart_offset(client->recv_cmd_args, &offset)) {
+		client_send_ctrl_msg(client, "501 Invalid restart offset." FTPVITA_EOL);
+		return;
+	}
+
+	client->restore_point = offset;
+	snprintf(cmd, sizeof(cmd), "350 Resuming at %u" FTPVITA_EOL, offset);
 	client_send_ctrl_msg(client, cmd);
 }
 
