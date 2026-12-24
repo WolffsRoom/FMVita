@@ -560,7 +560,15 @@ void drawShellInfo(const char *path) {
         else lbl = search_lbl;
       }
       unsigned int tc = disabled ? COLOR_ALPHA(themeTextDim(vitashell_config.theme_preset), 120) : themeTextColor(vitashell_config.theme_preset);
+      // Long translations ("Verschieben", "Umbenennen") are scaled down to
+      // stay inside their button. The search slot also holds the magnifier.
       float lw = pgf_text_width(lbl);
+      float max_w = cur_bw - (bi == 7 ? 29 : 8);
+      float scale = FONT_SIZE;
+      if (lw > max_w) {
+        scale = FONT_SIZE * max_w / lw;
+        lw = max_w;
+      }
       if (bi == 7) {
         // Search: magnifier (lupa) icon + label, centered together
         float lupa_w = 15.0f, gapx = 6.0f;
@@ -571,9 +579,9 @@ void drawShellInfo(const char *path) {
         vita2d_draw_fill_circle(rcx, rcy, 3.5f, btn_fill);        // ring hole
         vita2d_draw_line(rcx + 4.0f, rcy + 4.0f, rcx + 9.0f, rcy + 9.0f, tc); // handle
         vita2d_draw_line(rcx + 5.0f, rcy + 4.0f, rcx + 10.0f, rcy + 9.0f, tc);
-        pgf_draw_text(gx + lupa_w + gapx, aby + 8, tc, lbl);
+        vita2d_pgf_draw_text(font, gx + lupa_w + gapx, aby + 28, tc, scale, lbl);
       } else {
-        pgf_draw_text(bx + (cur_bw - lw)/2.0f, aby+8, tc, lbl);
+        vita2d_pgf_draw_text(font, bx + (cur_bw - lw)/2.0f, aby + 28, tc, scale, lbl);
       }
     }
   }
@@ -1815,27 +1823,27 @@ static void ftp_log_cb(const char *msg) {
   // RETR = client downloading FROM the Vita (Vita sends); STOR = uploading TO it.
   if (strncmp(msg, "STOR ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Recebendo: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_RECEIVING], name);
   } else if (strncmp(msg, "RETR ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Enviando: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_SENDING], name);
   } else if (strncmp(msg, "DELE ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Excluindo: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_DELETING], name);
   } else if (strncmp(msg, "CWD ", 4) == 0) {
     ftp_arg_basename(msg + 4, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Pasta: %s", name[0] ? name : "/");
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_FOLDER], name[0] ? name : "/");
   } else if (strncmp(msg, "LIST", 4) == 0 || strncmp(msg, "NLST", 4) == 0 ||
              strncmp(msg, "MLSD", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Listando arquivos...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_LISTING]);
   } else if (strncmp(msg, "MKD ", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Criando pasta...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_CREATING_FOLDER]);
   } else if (strncmp(msg, "RMD ", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Removendo pasta...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_REMOVING_FOLDER]);
   } else if (strncmp(msg, "RNFR ", 5) == 0 || strncmp(msg, "RNTO ", 5) == 0) {
-    snprintf(ftp_status_msg, 255, "Renomeando...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_RENAMING]);
   } else if (strncmp(msg, "USER ", 5) == 0 || strncmp(msg, "PASS", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Cliente conectado.");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_CONNECTED]);
   }
   // Any other protocol chatter (TYPE, PASV, PORT, SIZE, SYST, FEAT, ...) is
   // ignored so the raw command is never shown to the user.
