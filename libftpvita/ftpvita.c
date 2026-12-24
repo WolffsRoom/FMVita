@@ -709,7 +709,7 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 		return;
 	}
 
-	/* Resumed and appended uploads keep their data if the disk fills up. */
+	/* Resumed and appended uploads keep their data if the upload fails. */
 	int resuming = client->restore_point != 0;
 	int write_error = 0;
 
@@ -753,7 +753,8 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
 		} else {
-			sceIoRemove(path);
+			if (!resuming)
+				sceIoRemove(path);
 			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "426 Connection closed; transfer aborted." FTPVITA_EOL);
 		}
