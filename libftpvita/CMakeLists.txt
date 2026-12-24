@@ -3,6 +3,7 @@
 # the archive installed with VitaSDK.
 add_library(ftpvita STATIC
   ftpvita.c
+  transfer.c
 )
 
 target_include_directories(ftpvita PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
