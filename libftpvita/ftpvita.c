@@ -655,7 +655,9 @@ static void gen_ftp_fullpath(ftpvita_client_info_t *client, char *path, size_t p
 		} else {
 			/* The file is relative to current dir, so
 			 * append the file to the current path */
-			snprintf(path, path_size, "%s/%s", client->cur_path, cmd_path);
+			const char *sep = client->cur_path[strlen(client->cur_path) - 1] == '/' ?
+				"" : "/";
+			snprintf(path, path_size, "%s%s%s", client->cur_path, sep, cmd_path);
 		}
 	}
 }

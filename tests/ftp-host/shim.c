@@ -30,14 +30,15 @@
 #define SCE_ENOSPC ((int)0x8001001C)
 #define SCE_ERR ((int)0x80010005)
 
+/* The Vita cannot open "/ux0:...", so neither may the emulation. */
 static void vita_path(const char *in, char *out, size_t size)
 {
 	const char *colon = strchr(in, ':');
 	const char *root = getenv("FTPTEST_ROOT");
 
-	while (*in == '/')
-		in++;
-	if (colon)
+	if (*in == '/')
+		snprintf(out, size, "%s/nonexistent/leading-slash", root);
+	else if (colon)
 		snprintf(out, size, "%s/%.*s/%s", root, (int)(colon - in), in, colon + 1);
 	else
 		snprintf(out, size, "%s/%s", root, in);

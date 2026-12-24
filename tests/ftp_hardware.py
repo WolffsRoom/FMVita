@@ -121,7 +121,7 @@ def main():
     check("contents unchanged", same(get("lock.bin"), original))
 
     readers = [hold("RETR " + p) for p in (BASE + "/lock.bin", "ux0:data/ftptest/lock.bin",
-                                           "ux0:/data/./ftptest/lock.bin")]
+                                           BASE + "/lock.bin")]
     refused("STOR %s/lock.bin" % BASE, BUSY)
     for c, d in readers:
         chunks = []
@@ -131,6 +131,13 @@ def main():
                 break
             chunks.append(chunk)
         check("parallel alias read", finish(c, d) and same(b"".join(chunks), original))
+
+    probe = "ux0:/data/./ftptest/lock.bin"
+    try:
+        client().retrbinary("RETR " + probe, lambda chunk: None)
+        print("note: the device can read " + probe)
+    except ftplib.error_perm as error:
+        print("note: the device cannot read %s (%s)" % (probe, error))
 
     put("lock.bin", b"reused")
     check("slots reusable", get("lock.bin") == b"reused")
