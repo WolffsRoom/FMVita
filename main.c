@@ -1823,27 +1823,27 @@ static void ftp_log_cb(const char *msg) {
   // RETR = client downloading FROM the Vita (Vita sends); STOR = uploading TO it.
   if (strncmp(msg, "STOR ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Recebendo: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_RECEIVING], name);
   } else if (strncmp(msg, "RETR ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Enviando: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_SENDING], name);
   } else if (strncmp(msg, "DELE ", 5) == 0) {
     ftp_arg_basename(msg + 5, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Excluindo: %s", name);
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_DELETING], name);
   } else if (strncmp(msg, "CWD ", 4) == 0) {
     ftp_arg_basename(msg + 4, name, sizeof(name));
-    snprintf(ftp_status_msg, 255, "Pasta: %s", name[0] ? name : "/");
+    snprintf(ftp_status_msg, 255, language_container[FTP_STATUS_FOLDER], name[0] ? name : "/");
   } else if (strncmp(msg, "LIST", 4) == 0 || strncmp(msg, "NLST", 4) == 0 ||
              strncmp(msg, "MLSD", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Listando arquivos...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_LISTING]);
   } else if (strncmp(msg, "MKD ", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Criando pasta...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_CREATING_FOLDER]);
   } else if (strncmp(msg, "RMD ", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Removendo pasta...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_REMOVING_FOLDER]);
   } else if (strncmp(msg, "RNFR ", 5) == 0 || strncmp(msg, "RNTO ", 5) == 0) {
-    snprintf(ftp_status_msg, 255, "Renomeando...");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_RENAMING]);
   } else if (strncmp(msg, "USER ", 5) == 0 || strncmp(msg, "PASS", 4) == 0) {
-    snprintf(ftp_status_msg, 255, "Cliente conectado.");
+    snprintf(ftp_status_msg, 255, "%s", language_container[FTP_STATUS_CONNECTED]);
   }
   // Any other protocol chatter (TYPE, PASV, PORT, SIZE, SYST, FEAT, ...) is
   // ignored so the raw command is never shown to the user.
