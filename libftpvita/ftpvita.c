@@ -3,6 +3,7 @@
  */
 
 #include "ftpvita.h"
+#include "transfer.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -166,6 +167,9 @@ static void cmd_PASV_func(ftpvita_client_info_t *client)
 	char cmd[512];
 	unsigned int namelen;
 	SceNetSockaddrIn picked;
+
+	/* Not accepted yet: closing must not hit a reused descriptor */
+	client->pasv_sockfd = -1;
 
 	/* Create data mode socket name */
 	char data_socket_name[64];
@@ -511,11 +515,44 @@ static void cmd_CDUP_func(ftpvita_client_info_t *client)
 	client_send_ctrl_msg(client, "200 Command okay." FTPVITA_EOL);
 }
 
+/* Refuse a transfer before anything about the file or data connection changes. */
+static void client_reject_transfer(ftpvita_client_info_t *client, const char *msg)
+{
+	if (client->data_con_type != FTP_DATA_CONNECTION_NONE)
+		client_close_data_connection(client);
+	client->restore_point = 0;
+	client_send_ctrl_msg(client, msg);
+}
+
+static int client_admit_transfer(ftpvita_client_info_t *client,
+	ftpvita_lease_t *lease, const char *path, int write)
+{
+	if (!path) {
+		client_reject_transfer(client, "550 Invalid path." FTPVITA_EOL);
+		return 0;
+	}
+
+	switch (ftpvita_transfer_acquire(lease, path, write)) {
+	case FTPVITA_TRANSFER_OK:
+		return 1;
+	case FTPVITA_TRANSFER_PATH_BUSY:
+		client_reject_transfer(client, "450 File busy." FTPVITA_EOL);
+		return 0;
+	default:
+		client_reject_transfer(client, "451 Transfer admission failed." FTPVITA_EOL);
+		return 0;
+	}
+}
+
 static void send_file(ftpvita_client_info_t *client, const char *path)
 {
 	unsigned char *buffer;
 	SceUID fd;
 	unsigned int bytes_read;
+	ftpvita_lease_t lease;
+
+	if (!client_admit_transfer(client, &lease, path, 0))
+		return;
 
 	DEBUG("Opening: %s\n", path);
 
@@ -525,6 +562,8 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 
 		buffer = malloc(file_buf_size);
 		if (buffer == NULL) {
+			sceIoClose(fd);
+			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "550 Could not allocate memory." FTPVITA_EOL);
 			return;
 		}
@@ -539,10 +578,12 @@ static void send_file(ftpvita_client_info_t *client, const char *path)
 		sceIoClose(fd);
 		free(buffer);
 		client->restore_point = 0;
+		ftpvita_transfer_release(&lease);
 		client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
 		client_close_data_connection(client);
 
 	} else {
+		ftpvita_transfer_release(&lease);
 		client_send_ctrl_msg(client, "550 File not found." FTPVITA_EOL);
 	}
 }
@@ -581,6 +622,10 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 	unsigned char *buffer;
 	SceUID fd;
 	int bytes_recv;
+	ftpvita_lease_t lease;
+
+	if (!client_admit_transfer(client, &lease, path, 1))
+		return;
 
 	DEBUG("Opening: %s\n", path);
 
@@ -598,6 +643,8 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 
 		buffer = malloc(file_buf_size);
 		if (buffer == NULL) {
+			sceIoClose(fd);
+			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "550 Could not allocate memory." FTPVITA_EOL);
 			return;
 		}
@@ -613,14 +660,17 @@ static void receive_file(ftpvita_client_info_t *client, const char *path)
 		free(buffer);
 		client->restore_point = 0;
 		if (bytes_recv == 0) {
+			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "226 Transfer completed." FTPVITA_EOL);
 		} else {
 			sceIoRemove(path);
+			ftpvita_transfer_release(&lease);
 			client_send_ctrl_msg(client, "426 Connection closed; transfer aborted." FTPVITA_EOL);
 		}
 		client_close_data_connection(client);
 
 	} else {
+		ftpvita_transfer_release(&lease);
 		client_send_ctrl_msg(client, "550 File not found." FTPVITA_EOL);
 	}
 }
@@ -1121,6 +1171,10 @@ int ftpvita_init(char *vita_ip, unsigned short int *vita_port)
 	/* Save the IP of PSVita to a global variable */
 	sceNetInetPton(SCE_NET_AF_INET, info.ip_address, &vita_addr);
 
+	ret = ftpvita_transfer_init();
+	if (ret < 0)
+		goto error_netctlgetinfo;
+
 	/* Create server thread */
 	server_thid = sceKernelCreateThread("FTPVita_server_thread",
 		server_thread, 0x10000100, 0x10000, 0, 0, NULL);
@@ -1183,6 +1237,8 @@ void ftpvita_fini()
 
 		/* Delete the client list mutex */
 		sceKernelDeleteMutex(client_list_mtx);
+
+		ftpvita_transfer_fini();
 
 		client_list = NULL;
 		number_clients = 0;
