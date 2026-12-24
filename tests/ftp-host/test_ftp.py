@@ -189,6 +189,19 @@ class FtpTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), "452 Insufficient storage space.")
         self.assertTrue(self.read("DISKFULL.log").startswith(b"keep me"))
 
+    def test_aborted_upload_keeps_resumed_data_only(self):
+        self.put("log", b"keep me")
+        appending = self.hold("APPE ux0:/d/log")
+        fresh = self.hold("STOR ux0:/d/fresh")
+        for _, data in (appending, fresh):
+            data.sendall(b"+more")
+        for c, _ in (appending, fresh):  # stall until the data timeout
+            with self.assertRaises(ftplib.error_temp) as caught:
+                c.voidresp()
+            self.assertTrue(str(caught.exception).startswith("426"))
+        self.assertEqual(self.read("log"), b"keep me+more")
+        self.assertFalse(os.path.exists(self.path("fresh")))
+
     def test_failed_data_connection_leaves_file_alone(self):
         self.put("k.bin", b"precious")
         c = self.client()
