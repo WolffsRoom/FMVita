@@ -560,7 +560,15 @@ void drawShellInfo(const char *path) {
         else lbl = search_lbl;
       }
       unsigned int tc = disabled ? COLOR_ALPHA(themeTextDim(vitashell_config.theme_preset), 120) : themeTextColor(vitashell_config.theme_preset);
+      // Long translations ("Verschieben", "Umbenennen") are scaled down to
+      // stay inside their button. The search slot also holds the magnifier.
       float lw = pgf_text_width(lbl);
+      float max_w = cur_bw - (bi == 7 ? 29 : 8);
+      float scale = FONT_SIZE;
+      if (lw > max_w) {
+        scale = FONT_SIZE * max_w / lw;
+        lw = max_w;
+      }
       if (bi == 7) {
         // Search: magnifier (lupa) icon + label, centered together
         float lupa_w = 15.0f, gapx = 6.0f;
@@ -571,9 +579,9 @@ void drawShellInfo(const char *path) {
         vita2d_draw_fill_circle(rcx, rcy, 3.5f, btn_fill);        // ring hole
         vita2d_draw_line(rcx + 4.0f, rcy + 4.0f, rcx + 9.0f, rcy + 9.0f, tc); // handle
         vita2d_draw_line(rcx + 5.0f, rcy + 4.0f, rcx + 10.0f, rcy + 9.0f, tc);
-        pgf_draw_text(gx + lupa_w + gapx, aby + 8, tc, lbl);
+        vita2d_pgf_draw_text(font, gx + lupa_w + gapx, aby + 28, tc, scale, lbl);
       } else {
-        pgf_draw_text(bx + (cur_bw - lw)/2.0f, aby+8, tc, lbl);
+        vita2d_pgf_draw_text(font, bx + (cur_bw - lw)/2.0f, aby + 28, tc, scale, lbl);
       }
     }
   }
