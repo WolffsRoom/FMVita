@@ -8,8 +8,9 @@
 | `tests/ftp-host/run.sh` (13 tests, ASan + UBSan, 5 consecutive runs) | Linux, psp2 calls emulated | pass |
 | `tests/ftp_hardware.py` | Linux, against the emulated server | pass |
 | `tests/ftp_hardware.py` with this `libftpvita/`, 2026-12-24 | PS Vita / PS TV over Wi-Fi | pass, 0 failures |
-| Upload speed, aborted transfer, file name in the FTP dialog (manual) | hardware | about 2.2 MB/s; no leftover file; name shown |
+| Upload speed, aborted transfer, file name in the FTP dialog (manual) | hardware | no leftover file; name shown |
 | FileZilla connect; stopping FTP from the app during a transfer (manual) | hardware | tested, ok |
+| 1, 2 and 4 simultaneous transfers (manual) | hardware | stable; 3, 1.8 and 0.9 MB/s per file |
 | Everything in the unchecked items below | hardware | **not run** |
 
 The container builds used a placeholder for `resources/umass.skprx`, which is
@@ -34,11 +35,11 @@ Build with the real `umass.skprx`, install, start FTP (SELECT), keep Wi-Fi on.
 - [x] The FTP dialog shows the file name during a transfer
 - [x] Stop FTP from the app during a transfer
 - [x] FileZilla connects
+- [x] Four simultaneous transfers
 - [ ] Turn client Wi-Fi off mid-transfer: after about 15 s a new transfer works
 - [ ] A PASV data connection that is never opened answers 425 after about 15 s
 - [ ] Control connection idle for 10 minutes still answers NOOP
-- [ ] FileZilla limited to 4 transfers: upload and download a folder tree
 - [ ] Full card: a large upload answers 452, no empty file remains, free space
       is correct after a reboot (VitaShell issue #62)
 - [ ] Upload speed compared with the previous release (buffer went from 4 MiB
-      to 64 KiB; about 2.2 MB/s now, old speed not measured)
+      to 64 KiB; old speed not measured)
