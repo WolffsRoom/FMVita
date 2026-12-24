@@ -1810,6 +1810,12 @@ static void ftp_arg_basename(const char *arg, char *out, int outsz) {
 static void ftp_log_cb(const char *msg) {
   if (!msg)
     return;
+  // libftpvita logs commands as "\t<client>> <command>"; skip that prefix.
+  if (msg[0] == '\t') {
+    const char *cmd = strstr(msg, "> ");
+    if (cmd)
+      msg = cmd + 2;
+  }
   char name[256];
   // Translate FTP protocol verbs into friendly, human-readable status.
   // RETR = client downloading FROM the Vita (Vita sends); STOR = uploading TO it.
