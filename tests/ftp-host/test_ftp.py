@@ -143,6 +143,19 @@ class FtpTest(unittest.TestCase):
             self.finish(c, d)
         self.assertEqual(sha(self.read("s.bin")), sha(data))
 
+    def test_oversized_command_does_not_crash(self):
+        c = self.client()
+        for line in ("A" * 400, "B" * 2000):
+            c.sock.sendall(line.encode() + b"\r\n")
+            time.sleep(0.3)
+        c.sock.settimeout(1)
+        try:
+            while c.sock.recv(4096):
+                pass
+        except socket.timeout:
+            pass
+        self.client().voidcmd("NOOP")
+
     def test_rest(self):
         self.put("o.bin", b"0123456789")
         c = self.client()

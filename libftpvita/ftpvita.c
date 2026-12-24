@@ -1093,7 +1093,7 @@ static int client_thread(SceSize args, void *argp)
 	while (1) {
 		memset(client->recv_buffer, 0, sizeof(client->recv_buffer));
 
-		client->n_recv = sceNetRecv(client->ctrl_sockfd, client->recv_buffer, sizeof(client->recv_buffer), 0);
+		client->n_recv = sceNetRecv(client->ctrl_sockfd, client->recv_buffer, sizeof(client->recv_buffer) - 1, 0);
 		if (client->n_recv > 0) {
 			DEBUG("Received %i bytes from client number %i:\n",
 				client->n_recv, client->num);
@@ -1101,7 +1101,8 @@ static int client_thread(SceSize args, void *argp)
 			INFO("\t%i> %s", client->num, client->recv_buffer);
 
 			/* The command is the first chars until the first space */
-			sscanf(client->recv_buffer, "%s", cmd);
+			if (sscanf(client->recv_buffer, "%15s", cmd) != 1)
+				cmd[0] = '\0';
 
 			client->recv_cmd_args = strchr(client->recv_buffer, ' ');
 			if (client->recv_cmd_args)
