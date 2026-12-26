@@ -1,5 +1,26 @@
 # Changelog
 
+### FMVita unreleased
+SFTP server (`libsftpvita/`, on libssh 0.12.2).
+- New SELECT button choice "SFTP". Port 22, user "vita", a generated password, and the host key fingerprint on screen.
+- Only one of FTP and SFTP runs at a time.
+- Offers aes128-gcm and aes128-ctr only, the faster ciphers on hardware.
+- FTP and SFTP activity is logged to `ux0:FMVita/log/`, keeping three app runs.
+- Sources moved into `src/` and `third_party/`.
+
+FTP server hardening, adapted from devnoname120/vitacompanion. libftpvita is now built from `libftpvita/`.
+- Writing to a file that is already being transferred is refused with "450 File busy.", including path aliases. Parallel reads are still allowed.
+- At most 4 transfers at once, using fixed 64 KiB buffers. A 5th gets "450 Transfer slot unavailable; retry later." and stays connected.
+- Stalled data connections time out after 15 seconds. A failed data connection no longer truncates the target file.
+- A full memory card is reported (452) instead of "Transfer completed" (VitaShell issue #62).
+- Invalid REST offsets are refused.
+- Paths like "ux0:data/file" or "uma0:/file" sent from the FTP root now work.
+- Fixed a stack overflow triggered by a long command name.
+- An aborted resume or append no longer deletes the file.
+- The FTP dialog shows the current file again.
+- The FTP status messages and the drag-to-move question are translatable instead of hardcoded Portuguese. German translation completed.
+- Toolbar labels no longer overlap in German and other long translations.
+
 ### Changelog 2.02
 - Reverted PSM refresh due to crashes.
 

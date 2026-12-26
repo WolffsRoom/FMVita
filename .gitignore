@@ -8,6 +8,8 @@ build/
 *.vpk
 *.suprx
 *.skprx
+# Prebuilt module that the app embeds; not a build output.
+!resources/umass.skprx
 *.param.sfo
 CMakeCache.txt
 CMakeFiles/

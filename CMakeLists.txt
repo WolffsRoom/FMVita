@@ -27,6 +27,9 @@ add_subdirectory(modules/kernel)
 add_subdirectory(modules/user)
 add_subdirectory(modules/patch)
 add_subdirectory(modules/usbdevice)
+add_subdirectory(libftpvita)
+add_subdirectory(third_party/libssh)
+add_subdirectory(libsftpvita)
 
 include_directories(
   modules/kernel
@@ -90,68 +93,76 @@ add_resources(vitashell_res
 
 add_executable(VitaShell
   ${vitashell_res}
-  main.c
-  pfs.c
-  main_context.c
-  browser.c
-  init.c
-  usb.c
-  qr.c
-  io_process.c
-  makezip.c
-  package_installer.c
-  refresh.c
-  network_update.c
-  network_download.c
-  context_menu.c
-  archive.c
-  psarc.c
-  photo.c
-  audioplayer.c
-  videoplayer.c
-  file.c
-  text.c
-  hex.c
-  sfo.c
-  rif.c
-  sqlite3.c
-  coredump.c
-  settings.c
-  adhoc_dialog.c
-  property_dialog.c
-  uncommon_dialog.c
-  message_dialog.c
-  netcheck_dialog.c
-  ime_dialog.c
-  config.c
-  theme.c
-  language.c
-  utils.c
-  buttons.c
-  elf.c
-  sha1.c
-  minizip/zip.c
-  minizip/ioapi.c
-  bm.c
-  strnatcmp.c
-  audio/vita_audio.c
-  audio/player.c
-  audio/id3.c
-  audio/oggplayer.c
-  audio/mp3player.c
-  audio/mp3xing.c
-  audio/lrcparse.c
-  libmad/bit.c
-  libmad/decoder.c
-  libmad/fixed.c
-  libmad/frame.c
-  libmad/huffman.c
-  libmad/layer12.c
-  libmad/layer3.c
-  libmad/stream.c
-  libmad/synth.c
-  libmad/timer.c
+  src/main.c
+  src/files/pfs.c
+  src/ui/main_context.c
+  src/ui/browser.c
+  src/init.c
+  src/system/usb.c
+  src/network/qr.c
+  src/network/sftp_ui.c
+  src/network/server_log.c
+  libsftpvita/vita_shims.c
+  src/files/io_process.c
+  src/files/makezip.c
+  src/files/package_installer.c
+  src/files/refresh.c
+  src/network/network_update.c
+  src/network/network_download.c
+  src/ui/context_menu.c
+  src/files/archive.c
+  src/files/psarc.c
+  src/viewers/photo.c
+  src/viewers/audioplayer.c
+  src/viewers/videoplayer.c
+  src/files/file.c
+  src/viewers/text.c
+  src/viewers/hex.c
+  src/viewers/sfo.c
+  src/files/rif.c
+  third_party/sqlite3.c
+  src/system/coredump.c
+  src/ui/settings.c
+  src/ui/adhoc_dialog.c
+  src/ui/property_dialog.c
+  src/ui/uncommon_dialog.c
+  src/ui/message_dialog.c
+  src/ui/netcheck_dialog.c
+  src/ui/ime_dialog.c
+  src/config.c
+  src/ui/theme.c
+  src/language.c
+  src/utils.c
+  src/ui/buttons.c
+  src/system/elf.c
+  third_party/sha1.c
+  third_party/minizip/zip.c
+  third_party/minizip/ioapi.c
+  src/files/bm.c
+  third_party/strnatcmp.c
+  src/audio/vita_audio.c
+  src/audio/player.c
+  src/audio/id3.c
+  src/audio/oggplayer.c
+  src/audio/mp3player.c
+  src/audio/mp3xing.c
+  src/audio/lrcparse.c
+  third_party/libmad/bit.c
+  third_party/libmad/decoder.c
+  third_party/libmad/fixed.c
+  third_party/libmad/frame.c
+  third_party/libmad/huffman.c
+  third_party/libmad/layer12.c
+  third_party/libmad/layer3.c
+  third_party/libmad/stream.c
+  third_party/libmad/synth.c
+  third_party/libmad/timer.c
 )
+
+# -iquote: only #include "..." searches these, so <...> still resolves to the SDK
+foreach(dir src src/ui src/viewers src/files src/network src/system third_party)
+  target_compile_options(VitaShell PRIVATE -iquote${CMAKE_SOURCE_DIR}/${dir})
+endforeach()
 
 add_dependencies(VitaShell vitashell_user_stubs)
 add_dependencies(VitaShell kernel)
@@ -165,6 +176,7 @@ add_dependencies(VitaShell usbdevice.skprx-self)
 
 target_link_libraries(VitaShell
   ${CMAKE_CURRENT_BINARY_DIR}/modules/user/libVitaShellUser_stub_weak.a
+  sftpvita
   ftpvita
   vita2d
   vorbisfile
