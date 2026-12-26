@@ -25,7 +25,7 @@
 #include <inttypes.h>
 #include <psp2/types.h>
 #include <onigmoposix.h>
-#include "../file.h"
+#include "file.h"
 
 #define MAX_LYRICSLINE 512
 

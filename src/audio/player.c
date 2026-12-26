@@ -27,7 +27,7 @@
 #include "oggplayer.h"
 #include "vita_audio.h"
 
-#include "../file.h"
+#include "file.h"
 
 int MUTED_VOLUME = 800;
 int MAX_VOLUME_BOOST = 15;
