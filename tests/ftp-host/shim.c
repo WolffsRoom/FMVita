@@ -85,13 +85,21 @@ int sceKernelDeleteMutex(SceUID i) { return -pthread_mutex_destroy(&mutexes[i]);
 int sceKernelLockMutex(SceUID i, int c, unsigned int *t) { return -pthread_mutex_lock(&mutexes[i]); }
 int sceKernelUnlockMutex(SceUID i, int c) { return -pthread_mutex_unlock(&mutexes[i]); }
 
+unsigned long long sceKernelGetProcessTimeWide(void)
+{
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return t.tv_sec * 1000000ULL + t.tv_nsec / 1000;
+}
+
 /* ---- files ---- */
 static struct { long written; int full, closefail; } files[4096];
 
 SceUID sceIoOpen(const char *path, int flags, int mode)
 {
 	char real[4096];
-	int f = (flags & SCE_O_RDWR) == SCE_O_RDWR ? O_RDWR : O_RDONLY;
+	int f = (flags & SCE_O_RDWR) == SCE_O_RDWR ? O_RDWR :
+		(flags & SCE_O_WRONLY) ? O_WRONLY : O_RDONLY;
 
 	if (flags & SCE_O_APPEND) f |= O_APPEND;
 	if (flags & SCE_O_CREAT) f |= O_CREAT;
@@ -132,6 +140,7 @@ int sceIoWrite(SceUID fd, const void *b, unsigned int n)
 }
 
 long sceIoLseek32(SceUID fd, long o, int w) { return lseek(fd, o, SEEK_SET); }
+long long sceIoLseek(SceUID fd, long long o, int w) { return lseek(fd, o, SEEK_SET); }
 
 #define PATHOP(call) char real[4096]; vita_path(p, real, sizeof(real)); return (call) ? SCE_ERR : 0
 int sceIoRemove(const char *p) { PATHOP(unlink(real)); }

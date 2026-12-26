@@ -41,7 +41,7 @@ static SettingsMenuEntry *settings_menu_entries = NULL;
 static int n_settings_entries = 0;
 
 static char *usbdevice_options[4];
-static char *select_button_options[3];
+static char *select_button_options[4];
 static char *bg_anim_options[12];
 static char *transition_mode_options[6];
 static char *view_mode_options[4];
@@ -173,7 +173,8 @@ void loadSettingsConfig() {
 void saveSettingsConfig() {
   writeConfig("ux0:FMVita/settings.txt", settings_entries, sizeof(settings_entries) / sizeof(ConfigEntry));
 
-  if (sceKernelGetModel() == SCE_KERNEL_MODEL_VITATV) {
+  if (sceKernelGetModel() == SCE_KERNEL_MODEL_VITATV &&
+      vitashell_config.select_button != SELECT_BUTTON_MODE_SFTP) {
     vitashell_config.select_button = SELECT_BUTTON_MODE_FTP;
   }
 }
@@ -208,6 +209,8 @@ static void refreshSettingsLangStrings() {
   select_button_options[1] = language_container[VITASHELL_SETTINGS_SELECT_BUTTON_FTP];
   select_button_options[2] = language_container[VITASHELL_SETTINGS_SELECT_BUTTON_QR] ?
     language_container[VITASHELL_SETTINGS_SELECT_BUTTON_QR] : "QR";
+
+  select_button_options[3] = language_container[VITASHELL_SETTINGS_SELECT_BUTTON_SFTP];
 
   bg_anim_options[0] = language_container[BG_ANIM_PARTICLES];
   bg_anim_options[1] = language_container[BG_ANIM_WAVES];

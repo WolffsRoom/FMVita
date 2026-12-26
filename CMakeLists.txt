@@ -28,6 +28,8 @@ add_subdirectory(modules/user)
 add_subdirectory(modules/patch)
 add_subdirectory(modules/usbdevice)
 add_subdirectory(libftpvita)
+add_subdirectory(third_party/libssh)
+add_subdirectory(libsftpvita)
 
 include_directories(
   modules/kernel
@@ -98,6 +100,9 @@ add_executable(VitaShell
   src/init.c
   src/system/usb.c
   src/network/qr.c
+  src/network/sftp_ui.c
+  src/network/server_log.c
+  libsftpvita/vita_shims.c
   src/files/io_process.c
   src/files/makezip.c
   src/files/package_installer.c
@@ -171,6 +176,7 @@ add_dependencies(VitaShell usbdevice.skprx-self)
 
 target_link_libraries(VitaShell
   ${CMAKE_CURRENT_BINARY_DIR}/modules/user/libVitaShellUser_stub_weak.a
+  sftpvita
   ftpvita
   vita2d
   vorbisfile

@@ -29,6 +29,11 @@ typedef struct {
 } SHA1_CTX;
 
 /*********************** FUNCTION DECLARATIONS **********************/
+// libssh has functions of the same names, so these get a prefix at link time.
+#define sha1_init      fmvita_sha1_init
+#define sha1_update    fmvita_sha1_update
+#define sha1_final     fmvita_sha1_final
+
 void sha1_init(SHA1_CTX *ctx);
 void sha1_update(SHA1_CTX *ctx, const BYTE data[], size_t len);
 void sha1_final(SHA1_CTX *ctx, BYTE hash[]);

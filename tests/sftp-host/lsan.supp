@@ -1,0 +1,3 @@
+# libssh 0.12.2 does not free the INIT message in sftp_server_init (192 bytes
+# per connection).
+leak:sftp_server_init

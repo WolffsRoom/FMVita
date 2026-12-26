@@ -17,6 +17,8 @@
 */
 
 #include "main.h"
+#include "sftp_ui.h"
+#include <sftpvita.h>
 #include <string.h>
 #include "main_context.h"
 #include "browser.h"
@@ -969,6 +971,23 @@ static int fileBrowserMenuCtrl() {
           setDialogStep(DIALOG_STEP_USB_WAIT);
         }
       }
+    } else if (vitashell_config.select_button == SELECT_BUTTON_MODE_SFTP) {
+      int wifi_state = 0;
+      sceNetCtlInetGetState(&wifi_state);
+      if (wifi_state != 3) {
+        infoDialog(language_container[WIFI_ERROR]);
+      } else {
+        if (!sftpvita_is_running()) {
+          stopFileServer(); // only one server at a time
+          if (startSftp() == 0)
+            powerLock();
+          else
+            infoDialog("%s\n%s", language_container[SFTP_START_ERROR], sftpError());
+        }
+
+        if (sftpvita_is_running())
+          setDialogStep(DIALOG_STEP_FTP_TOUCH);
+      }
     } else if (vitashell_config.select_button == SELECT_BUTTON_MODE_FTP ||
                sceKernelGetModel() == SCE_KERNEL_MODEL_VITATV) {
       // Check Wi-Fi state first
@@ -978,6 +997,9 @@ static int fileBrowserMenuCtrl() {
         infoDialog(language_container[WIFI_ERROR]);
       } else {
         // Init FTP
+        if (sftpvita_is_running())
+          stopFileServer(); // only one server at a time
+
         if (!ftpvita_is_initialized()) {
           int res = ftpvita_init(vita_ip, &vita_port);
           if (res < 0) {
@@ -1991,18 +2013,17 @@ skip_touch_processing:
       } else if (is_touching) {
         is_touching = 0;
         int tx = touch_x_last, ty = touch_y_last;
-        int cw = 520, ch = 240;
+        int cw = 520, ch = ftpDialogHeight();
         int cx = (SCREEN_WIDTH - cw) / 2, cy = (SCREEN_HEIGHT - ch) / 2;
         // OK button
-        int ok_x = cx + 60, ok_y = cy + 170, ok_w = 180, ok_h = 44;
+        int ok_x = cx + 60, ok_y = cy + ch - 70, ok_w = 180, ok_h = 44;
         if (tx >= ok_x && tx < ok_x + ok_w && ty >= ok_y && ty < ok_y + ok_h) {
           setDialogStep(DIALOG_STEP_NONE);
         }
         // Parar FTP button
-        int stop_x = cx + cw - 60 - 180, stop_y = cy + 170, stop_w = 180, stop_h = 44;
+        int stop_x = cx + cw - 60 - 180, stop_y = cy + ch - 70, stop_w = 180, stop_h = 44;
         if (tx >= stop_x && tx < stop_x + stop_w && ty >= stop_y && ty < stop_y + stop_h) {
-          powerUnlock();
-          ftpvita_fini();
+          stopFileServer();
           refreshFileList();
           setDialogStep(DIALOG_STEP_NONE);
         }

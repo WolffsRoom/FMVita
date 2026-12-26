@@ -310,6 +310,7 @@ void drawScrollBar(int pos, int n);
 void drawShellInfo(const char *path);
 
 void ftpvita_PROM(ftpvita_client_info_t *client);
+int ftpDialogHeight();
 
 int contextMenuMainEnterCallback(int sel, void *context);
 int contextMenuHomeEnterCallback(int sel, void *context);

@@ -151,6 +151,21 @@ FMVita was designed to prevent conflicts with your current configuration. Theref
 
 ---
 
+## SFTP Server
+
+Set **Settings > SELECT button** to **SFTP**, then press SELECT. The dialog shows the address, password and host key fingerprint.
+
+```
+sftp vita@VITA_IP
+```
+
+* Compare the fingerprint your client shows on first connection with the one on the Vita.
+* The password and host key are kept in `ux0:FMVita/sftp_password` and `ux0:FMVita/sftp_hostkey`. Delete them to get new ones. The FTP server has no login, so anyone who can reach it while it runs can read both.
+* File times and permissions cannot be set from the client.
+* Only `aes128-gcm@openssh.com` and `aes128-ctr` are offered. SFTP is slower than FTP on the Vita: about 1.6 MB/s against 3 MB/s in testing.
+* FTP and SFTP activity is logged with time stamps to `ux0:FMVita/log/`. `session1.log` is the newest app run that used a server, and two older runs are kept.
+* The first build downloads libssh, so it needs a network connection.
+
 ## Removed Features and Optimizations
 
 To keep the application lightweight and focused purely on file management, the following features from the original VitaShell have been deprecated or hidden:

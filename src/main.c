@@ -17,6 +17,9 @@
 */
 
 #include "main.h"
+#include "sftp_ui.h"
+#include "server_log.h"
+#include <sftpvita.h>
 #include "main_context.h"
 #include "browser.h"
 #include "init.h"
@@ -200,6 +203,30 @@ void touchInfoOk(void) {
   setDialogStep(DIALOG_STEP_NONE);
 }
 
+int ftpDialogHeight() {
+  return sftpvita_is_running() ? 330 : 240;
+}
+
+/* Centered text without spaces, broken into as many lines as max_w requires. */
+static void draw_wrapped_text(float y, float max_w, unsigned int color, const char *text) {
+  char line[128];
+
+  while (*text) {
+    int n = 0;
+    while (text[n] && n < (int)sizeof(line) - 1) {
+      line[n] = text[n];
+      line[n + 1] = '\0';
+      if (n > 0 && pgf_text_width(line) > max_w)
+        break;
+      n++;
+    }
+    line[n] = '\0';
+    draw_centered_text(SCREEN_WIDTH / 2.0f, y, color, line);
+    text += n;
+    y += FONT_Y_SPACE;
+  }
+}
+
 void drawFtpTouchDialog() {
   if (getDialogStep() != DIALOG_STEP_FTP_TOUCH)
     return;
@@ -208,13 +235,14 @@ void drawFtpTouchDialog() {
 
   vita2d_draw_rectangle(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT, RGBA8(0, 0, 0, 180));
 
-  int cw = 520, ch = 240;
+  int sftp = sftpvita_is_running();
+  int cw = 520, ch = ftpDialogHeight();
   int cx = (SCREEN_WIDTH - cw) / 2, cy = (SCREEN_HEIGHT - ch) / 2;
   vita2d_draw_rectangle(cx, cy, cw, ch, themeDialogBg(vitashell_config.theme_preset));
   vita2d_draw_rectangle(cx, cy, cw, 1, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 18));
   vita2d_draw_rectangle(cx, cy + ch - 1, cw, 1, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 12));
 
-  draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 20, themeAccentColor(vitashell_config.theme_preset), language_container[FTP_SERVER_TITLE]);
+  draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 20, themeAccentColor(vitashell_config.theme_preset), language_container[sftp ? SFTP_SERVER_TITLE : FTP_SERVER_TITLE]);
 
   vita2d_draw_rectangle(cx + 40, cy + 45, cw - 80, 1, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
 
@@ -227,7 +255,7 @@ void drawFtpTouchDialog() {
   }
   draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 65, themeTextColor(vitashell_config.theme_preset), ip_text);
 
-  draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 95, themeTextDim(vitashell_config.theme_preset), language_container[FTP_CONNECT_LABEL]);
+  draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 95, themeTextDim(vitashell_config.theme_preset), language_container[sftp ? SFTP_CONNECT_LABEL : FTP_CONNECT_LABEL]);
 
   if (ftp_status_msg[0] != '\0') {
     char status_buf[128];
@@ -241,7 +269,14 @@ void drawFtpTouchDialog() {
     draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 120, themeAccentColor(vitashell_config.theme_preset), status_buf);
   }
 
-  int ok_x = cx + 60, ok_y = cy + 170, ok_w = 180, ok_h = 44;
+  if (sftp) {
+    char line[128];
+    snprintf(line, sizeof(line), language_container[SFTP_LOGIN], sftpPassword());
+    draw_centered_text(SCREEN_WIDTH / 2.0f, cy + 150, themeTextColor(vitashell_config.theme_preset), line);
+    draw_wrapped_text(cy + 180, cw - 40, themeTextDim(vitashell_config.theme_preset), sftpFingerprint());
+  }
+
+  int ok_x = cx + 60, ok_y = cy + ch - 70, ok_w = 180, ok_h = 44;
   vita2d_draw_rectangle(ok_x, ok_y, ok_w, ok_h, themeButtonAccent(vitashell_config.theme_preset));
   vita2d_draw_rectangle(ok_x, ok_y, ok_w, 2, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
   vita2d_draw_rectangle(ok_x, ok_y + ok_h - 2, ok_w, 2, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
@@ -249,13 +284,13 @@ void drawFtpTouchDialog() {
   vita2d_draw_rectangle(ok_x + ok_w - 2, ok_y, 2, ok_h, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
   draw_centered_text(ok_x + ok_w / 2.0f, ok_y + 12, themeTopbarText(vitashell_config.theme_preset), language_container[OK]);
 
-  int stop_x = cx + cw - 60 - 180, stop_y = cy + 170, stop_w = 180, stop_h = 44;
+  int stop_x = cx + cw - 60 - 180, stop_y = cy + ch - 70, stop_w = 180, stop_h = 44;
   vita2d_draw_rectangle(stop_x, stop_y, stop_w, stop_h, themeButtonDanger(vitashell_config.theme_preset));
   vita2d_draw_rectangle(stop_x, stop_y, stop_w, 2, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
   vita2d_draw_rectangle(stop_x, stop_y + stop_h - 2, stop_w, 2, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
   vita2d_draw_rectangle(stop_x, stop_y, 2, stop_h, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
   vita2d_draw_rectangle(stop_x + stop_w - 2, stop_y, 2, stop_h, COLOR_ALPHA(themeTopbarText(vitashell_config.theme_preset), 30));
-  draw_centered_text(stop_x + stop_w / 2.0f, stop_y + 12, themeTopbarText(vitashell_config.theme_preset), language_container[FTP_STOP_LABEL]);
+  draw_centered_text(stop_x + stop_w / 2.0f, stop_y + 12, themeTopbarText(vitashell_config.theme_preset), language_container[sftp ? SFTP_STOP_LABEL : FTP_STOP_LABEL]);
 }
 
 static void draw_formatted_text(float x, float y, unsigned int color, const char *fmt, ...) {
@@ -456,7 +491,7 @@ void drawShellInfo(const char *path) {
     sx -= pgf_text_width(ts);
     pgf_draw_text(sx, 8, DATE_TIME_COLOR, ts);
     sx -= STATUS_BAR_SPACE_X;
-    if (ftpvita_is_initialized()) {
+    if (ftpvita_is_initialized() || sftpvita_is_running()) {
       if (lg_icons_active && lg_ftp_icon) {
         float t = 22.0f, s = t / (float)vita2d_texture_get_width(lg_ftp_icon);
         sx -= (int)t;
@@ -646,6 +681,9 @@ void drawDeleteConfirmDialog() {
 static void ftp_log_cb(const char *msg);
 
 void initFtp() {
+  serverLogOpen();
+  serverLog("FTP server started on %s:%d", vita_ip, vita_port);
+
   ftpvita_set_info_log_cb(ftp_log_cb);
 
   // Add all the current mountpoints to ftpvita
@@ -926,8 +964,7 @@ int dialogSteps() {
         refresh = REFRESH_MODE_NORMAL;
         setDialogStep(DIALOG_STEP_NONE);
       } else if (msg_result == MESSAGE_DIALOG_RESULT_NO) {
-        powerUnlock();
-        ftpvita_fini();
+        stopFileServer();
         refresh = REFRESH_MODE_NORMAL;
         setDialogStep(DIALOG_STEP_NONE);
       }
@@ -1026,8 +1063,7 @@ int dialogSteps() {
       if (pressed_pad[PAD_CANCEL]) {
         setDialogStep(DIALOG_STEP_NONE);
       } else if (pressed_pad[PAD_ENTER]) {
-        powerUnlock();
-        ftpvita_fini();
+        stopFileServer();
         refreshFileList();
         setDialogStep(DIALOG_STEP_NONE);
       }
@@ -1824,6 +1860,10 @@ static void ftp_log_cb(const char *msg) {
     if (cmd)
       msg = cmd + 2;
   }
+  // Passwords stay out of the log.
+  if (strncmp(msg, "PASS", 4) != 0)
+    serverLog("FTP %s", msg);
+
   char name[256];
   // Translate FTP protocol verbs into friendly, human-readable status.
   // RETR = client downloading FROM the Vita (Vita sends); STOR = uploading TO it.
